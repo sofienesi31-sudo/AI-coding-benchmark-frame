@@ -172,6 +172,8 @@ def list_results(
     run_id: str = Query(...),
     task_key: str | None = None,
     tier: str | None = None,
+    category: str | None = None,
+    kind: str | None = None,
     include_reference: bool = False,
 ) -> dict[str, Any]:
     query = (
@@ -184,6 +186,14 @@ def list_results(
         query = query.where(Task.task_key == task_key)
     if tier:
         query = query.where(CandidateEvaluation.tier == tier)
+    if category:
+        query = query.where(Task.category == category)
+    if kind:
+        query = query.where(
+            CandidateEvaluation.candidate_id.in_(
+                select(CandidateIdentity.candidate_id).where(CandidateIdentity.kind == kind)
+            )
+        )
     if not include_reference:
         query = query.where(CandidateEvaluation.is_reference.is_(False))
     query = query.order_by(Task.task_key, CandidateEvaluation.is_reference.desc(), CandidateEvaluation.rank)

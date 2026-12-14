@@ -1,0 +1,114 @@
+# Full stack: PostgreSQL, API, worker, dashboard, plus the sandbox image.
+#
+#   cp .env.example .env        # then fill in the secrets
+#   docker compose up --build
+#   open http://localhost:8080
+#
+# Security model (see SECURITY.md):
+# - The API never executes candidate code and has no Docker access.
+# - The worker talks to the Docker daemon to start one locked-down sandbox container
+#   per job (--network none, --read-only, --cap-drop ALL, non-root, cgroup limits).
+#   Access to the Docker socket is root-equivalent on the host: run the worker only on
+#   a machine dedicated to evaluation, or point DOCKER_HOST at a separate daemon.
+name: aicb
+
+x-app-env: &app-env
+  AICB_ENV: production
+  AICB_DATABASE_URL: postgresql+psycopg://aicb:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/aicb
+  AICB_JWT_SECRET: ${AICB_JWT_SECRET:?set AICB_JWT_SECRET in .env}
+  AICB_BLINDING_SALT: ${AICB_BLINDING_SALT:-}
+  AICB_EXECUTION_MODE: ${AICB_EXECUTION_MODE:-docker}
+  AICB_SANDBOX_IMAGE: aicb-sandbox:latest
+  AICB_SANDBOX_RUNTIME: ${AICB_SANDBOX_RUNTIME:-}
+  AICB_CORS_ORIGINS: '["http://localhost:8080"]'
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: aicb
+      POSTGRES_USER: aicb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aicb -d aicb"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [backend]
+    restart: unless-stopped
+
+  # Builds the sandbox image used by the worker; the service itself exits immediately.
+  sandbox-image:
+    build: backend/src/aicb/sandbox/harness
+    image: aicb-sandbox:latest
+    entrypoint: ["python", "-c", "print('sandbox image ready')"]
+    network_mode: none
+    restart: "no"
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: api
+    environment:
+      <<: *app-env
+      AICB_BOOTSTRAP_ADMIN_EMAIL: ${AICB_BOOTSTRAP_ADMIN_EMAIL:?set AICB_BOOTSTRAP_ADMIN_EMAIL in .env}
+      AICB_BOOTSTRAP_ADMIN_PASSWORD: ${AICB_BOOTSTRAP_ADMIN_PASSWORD:?set AICB_BOOTSTRAP_ADMIN_PASSWORD in .env}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AICB_API_PORT:-8000}:8000"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [backend, edge]
+    restart: unless-stopped
+
+  worker:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: worker
+    environment:
+      <<: *app-env
+    volumes:
+      - ${DOCKER_SOCKET:-/var/run/docker.sock}:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-0}"
+    depends_on:
+      api:
+        condition: service_healthy
+      sandbox-image:
+        condition: service_completed_successfully
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [backend]
+    restart: unless-stopped
+
+  web:
+    build: frontend
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${AICB_WEB_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    networks: [edge]
+    restart: unless-stopped
+
+networks:
+  backend:
+    internal: true
+  edge: {}
+
+volumes:
+  pgdata: {}

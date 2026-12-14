@@ -151,6 +151,7 @@ table.data tr.row-link:hover td {
 }
 
 td.num,
+table.data th.num,
 th.num {
   text-align: right;
   font-variant-numeric: tabular-nums;

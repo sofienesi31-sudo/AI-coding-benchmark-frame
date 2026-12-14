@@ -259,7 +259,6 @@ def evaluate_candidate(
     code_sha = hashlib.sha256(code.encode("utf-8")).hexdigest()
     structure = structure_check(task, code)
     static = analyze_source(code, static_tools) if run_static else StaticReport()
-    limitations = list(BASE_LIMITATIONS)
     evaluation = CandidateEvaluation(
         task_id=task.id,
         candidate_key=candidate_key,
@@ -267,7 +266,7 @@ def evaluate_candidate(
         status="completed",
         structure=structure,
         static=static,
-        limitations=limitations,
+        limitations=list(BASE_LIMITATIONS),
     )
     if not structure["syntax_ok"] or not structure["entry_point_found"]:
         evaluation.status = "structure_error"
@@ -346,7 +345,7 @@ def evaluate_candidate(
         ]
         evaluation.counts = _counts(evaluation.tests)
         if result.status == "skipped":
-            limitations.append(
+            evaluation.limitations.append(
                 "Execution was skipped (safe mode): no functional or performance evidence exists for this candidate."
             )
         return evaluation
@@ -395,7 +394,7 @@ def evaluate_candidate(
         }
     if workloads:
         evaluation.performance = _perf_points(task, harness.get("perf", []), sizes)
-        limitations.append(
+        evaluation.limitations.append(
             "Timings were measured inside a container sharing the host CPU; absolute values depend on the "
             "machine and its load. Compare candidates only within the same run."
         )

@@ -105,12 +105,14 @@ def _weighted_pass_rate(ev: CandidateEvaluation, cfg: ScoringConfig) -> float | 
 
 
 def classify(ev: CandidateEvaluation, cfg: ScoringConfig) -> tuple[Tier, str]:
-    if ev.status in ("skipped", "sandbox_error") or all(t.status == "skipped" for t in ev.tests):
-        return "not_evaluable", f"no functional evidence ({ev.status}: {ev.detail or 'execution skipped'})"
+    # Failures attributable to the candidate are checked first: they are critical no
+    # matter how the per-test records were filled in.
     if ev.status == "structure_error":
         return "critical_failure", f"structure check failed: {ev.detail}"
     if ev.status == "timeout":
         return "critical_failure", "the whole sandbox job exceeded its wall-clock budget"
+    if ev.status in ("skipped", "sandbox_error") or not ev.tests or all(t.status == "skipped" for t in ev.tests):
+        return "not_evaluable", f"no functional evidence ({ev.status}: {ev.detail or 'execution skipped'})"
     failed = [t for t in ev.tests if t.status != "passed"]
     if not failed:
         return "all_passed", f"all {len(ev.tests)} tests passed"

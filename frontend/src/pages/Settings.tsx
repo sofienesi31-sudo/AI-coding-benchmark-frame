@@ -37,6 +37,10 @@ export function SettingsPage() {
               )}{" "}
               <span className="muted">{String(s.data!.execution.detail ?? "")}</span>
             </div>
+            <p className="muted mb-2 text-[12px]">
+              Checked from the API process. In the Docker Compose deployment only the worker has Docker access, so this check can report the sandbox as unavailable
+              while the worker runs jobs normally.
+            </p>
             <KV rows={Object.entries(s.data!.execution).filter(([k]) => k !== "available" && k !== "detail")} />
             {s.data!.execution.mode === "safe" && (
               <p className="mt-2 text-[13px]" style={{ color: "var(--status-serious)" }}>

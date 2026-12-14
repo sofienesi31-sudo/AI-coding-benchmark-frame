@@ -1,0 +1,2300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AICB run ea855b47 report</title>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --bg:#ffffff; --soft:#f6f8fa;
+          --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --na:#59636e; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg);
+         margin: 0 auto; padding: 32px 24px 64px; max-width: 1180px; }
+  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 8px; }
+  h3 { font-size: 15px; margin: 24px 0 6px; }
+  .muted { color: var(--muted); } code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tier { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .tier.all_passed { background: #dafbe1; color: var(--ok); } .tier.partial { background: #fff8c5; color: var(--warn); }
+  .tier.critical_failure { background: #ffebe9; color: var(--bad); } .tier.not_evaluable { background: var(--soft); color: var(--na); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .v { font-size: 22px; font-weight: 600; } .card .l { color: var(--muted); font-size: 12.5px; }
+  .note { background: var(--soft); border-left: 3px solid var(--line); padding: 8px 12px; margin: 12px 0; }
+  details { margin: 4px 0; } summary { cursor: pointer; color: var(--muted); }
+  @media print { details { display: block; } }
+</style>
+</head>
+<body>
+<h1>AI Coding Benchmark — run report</h1>
+<div class="muted">
+  Run <span class="mono">ea855b47-564c-4b28-9815-9687a4251937</span> · sample-v1.0.0 ·
+  status <b>completed</b> · executor <b>docker</b> ·
+  dataset 1.0.0
+  (<span class="mono">1df51b0ace4b</span>) ·
+  generated 2026-12-14T10:47:03.882185+00:00 by aicb 0.1.0
+</div>
+
+<div class="note">Candidates are ranked by tier first; the composite score only orders candidates within a tier. Passing all tests is evidence on the tested inputs, not proof of correctness. Values below are copied from stored measurements; “—” means no evidence was recorded.</div>
+
+<h2>Summary</h2>
+<div class="cards">
+  <div class="card"><div class="v">10</div><div class="l">tasks evaluated</div></div>
+  <div class="card"><div class="v">31</div><div class="l">candidates scored</div></div>
+  
+  <div class="card"><div class="v">16</div><div class="l"><span class="tier all_passed">all_passed</span></div></div>
+  
+  <div class="card"><div class="v">0</div><div class="l"><span class="tier partial">partial</span></div></div>
+  
+  <div class="card"><div class="v">15</div><div class="l"><span class="tier critical_failure">critical_failure</span></div></div>
+  
+  <div class="card"><div class="v">0</div><div class="l"><span class="tier not_evaluable">not_evaluable</span></div></div>
+  
+  <div class="card"><div class="v">100.0%</div>
+    <div class="l">flawed candidates detected (15/15)</div></div>
+</div>
+<p class="muted">A flawed candidate counts as detected when it is not in the all_passed tier. This measures the test suite, using labels the dataset authors assigned.</p>
+
+<h3>Tier by candidate kind</h3>
+<table>
+  <tr><th>Kind</th><th class="num">all_passed</th><th class="num">partial</th><th class="num">critical_failure</th><th class="num">not_evaluable</th></tr>
+  
+  <tr><td>correct</td><td class="num">10</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  
+  <tr><td>edge_case_bug</td><td class="num">0</td><td class="num">0</td><td class="num">8</td><td class="num">0</td></tr>
+  
+  <tr><td>incorrect_assumption</td><td class="num">0</td><td class="num">0</td><td class="num">6</td><td class="num">0</td></tr>
+  
+  <tr><td>inefficient</td><td class="num">6</td><td class="num">0</td><td class="num">0</td><td class="num">0</td></tr>
+  
+  <tr><td>poor_error_handling</td><td class="num">0</td><td class="num">0</td><td class="num">1</td><td class="num">0</td></tr>
+  
+</table>
+
+<h2>Tasks</h2>
+
+<h3>TASK-001 · Two Sum (indices) <span class="muted">(data_structures/arrays, easy)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">22/22 tests passed (baseline, not scored)</td>
+      <td class="num">22/22</td>
+      <td>n^0.735</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">hash-map</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">97.3</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">85</td>
+    
+    <td class="num">88</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">22/22</td>
+    <td>n^0.862 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 22 tests passed</span>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">2</td><td>Need type annotation for &#34;index_of&#34; (hint: &#34;index_of: dict[&lt;type&gt;, &lt;type&gt;] = ...&#34;)</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.044</td><td class="num">0.286</td>
+            <td class="num">7096</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.225</td><td class="num">0.186</td>
+            <td class="num">67536</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">1.636</td><td class="num">0.061</td>
+            <td class="num">588420</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">brute-force</td>
+    <td>inefficient</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">80.7</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">19</td>
+    
+    <td class="num">50</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">83</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">22/22</td>
+    <td>n^1.963 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 22 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.331</td><td class="num">0.241</td>
+            <td class="num">272</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">30.343</td><td class="num">0.113</td>
+            <td class="num">404</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>timeout</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">prebuilt-map</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">91.7</td>
+    
+    <td class="num">88</td>
+    
+    <td class="num">96</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">86</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">20/22</td>
+    <td>n^0.852 <span class="muted">(R² 0.9716)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: self-pair-trap</span>
+    
+    <details><summary>2 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-02</td><td>failed</td><td>public</td><td></td><td>result[0]: got 0, expected 1</td></tr>
+        
+        <tr><td class="mono">self-pair-trap</td><td>failed</td><td>hidden</td><td>yes</td><td>result[0]: got 0, expected 1</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.096</td><td class="num">0.572</td>
+            <td class="num">7064</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.383</td><td class="num">0.800</td>
+            <td class="num">67504</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">4.860</td><td class="num">0.365</td>
+            <td class="num">588388</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">4</td>
+    <td class="mono">sort-two-pointer</td>
+    <td>incorrect_assumption</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">36.2</td>
+    
+    <td class="num">16</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">91</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">3/22</td>
+    <td>n^0.895 <span class="muted">(R² 0.9829)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">2 critical test(s) failed: self-pair-trap, unsorted-input</span>
+    
+    <details><summary>19 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-02</td><td>failed</td><td>public</td><td></td><td>result[0]: got 0, expected 1</td></tr>
+        
+        <tr><td class="mono">self-pair-trap</td><td>failed</td><td>hidden</td><td>yes</td><td>result[1]: got 3, expected 2</td></tr>
+        
+        <tr><td class="mono">negatives</td><td>failed</td><td>hidden</td><td></td><td>result[1]: got 1, expected 2</td></tr>
+        
+        <tr><td class="mono">unsorted-input</td><td>failed</td><td>hidden</td><td>yes</td><td>result[0]: got 0, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 17, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 15, expected 8</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 8, expected 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 13, expected 17</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 23, expected 7</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 20, expected 13</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 10, expected 13</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 13, expected 10</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 14, expected 17</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 13, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 0, expected 8</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 11, expected 14</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 11, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 3, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 28, expected 11</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.100</td><td class="num">0.480</td>
+            <td class="num">1080</td><td>NO</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.491</td><td class="num">0.851</td>
+            <td class="num">12208</td><td>NO</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">6.177</td><td class="num">0.539</td>
+            <td class="num">120232</td><td>NO</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-002 · Maximum Subarray Sum <span class="muted">(data_structures/arrays, medium)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">46/46 tests passed (baseline, not scored)</td>
+      <td class="num">46/46</td>
+      <td>n^0.74</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">kadane</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">99.9</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">99</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">46/46</td>
+    <td>n^0.877 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 46 tests passed</span>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>ruff</td><td class="mono">PLR1730</td><td>style</td><td class="num">7</td><td>Replace `if` statement with `best = max(best, current)`</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.020</td><td class="num">0.813</td>
+            <td class="num">1104</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.218</td><td class="num">0.437</td>
+            <td class="num">8304</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">1.640</td><td class="num">0.351</td>
+            <td class="num">80304</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">all-pairs</td>
+    <td>inefficient</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">79.3</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">6</td>
+    
+    <td class="num">50</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">46/46</td>
+    <td>n^1.604 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 46 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">2.214</td><td class="num">0.411</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">88.947</td><td class="num">0.223</td>
+            <td class="num">452</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>timeout</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">zero-init</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">95.2</td>
+    
+    <td class="num">91</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">43/46</td>
+    <td>n^1.009 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: all-negative</span>
+    
+    <details><summary>3 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">all-negative</td><td>failed</td><td>hidden</td><td>yes</td><td>result: got 0, expected -1</td></tr>
+        
+        <tr><td class="mono">empty</td><td>missing_exception</td><td>hidden</td><td></td><td>expected ValueError to be raised, but a value was returned</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result: got 0, expected -49</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.028</td><td class="num">0.888</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.164</td><td class="num">0.151</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">1.672</td><td class="num">0.113</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-031 · Merge Overlapping Intervals <span class="muted">(algorithms/sorting, medium)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">31/31 tests passed (baseline, not scored)</td>
+      <td class="num">31/31</td>
+      <td>n^0.936</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">sort-sweep</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">97.7</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">95</td>
+    
+    <td class="num">84</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">31/31</td>
+    <td>n^1.189 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 31 tests passed</span>
+    
+    
+    <details><summary>2 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">2</td><td>Need type annotation for &#34;out&#34; (hint: &#34;out: list[&lt;type&gt;] = ...&#34;)</td></tr>
+        
+        <tr><td>ruff</td><td class="mono">PLR1730</td><td>style</td><td class="num">5</td><td>Replace `if` statement with `out[-1][1] = max(out[-1][1], e)`</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.039</td><td class="num">0.121</td>
+            <td class="num">1256</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.472</td><td class="num">0.117</td>
+            <td class="num">24392</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">7.299</td><td class="num">0.225</td>
+            <td class="num">240456</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">replace-end</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">61.1</td>
+    
+    <td class="num">52</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">85</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">16/31</td>
+    <td>n^1.209 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: contained</span>
+    
+    <details><summary>15 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">contained</td><td>failed</td><td>hidden</td><td>yes</td><td>result[0][1]: got 3, expected 10</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>failed</td><td>hidden</td><td></td><td>result[3][1]: got 26, expected 28</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>failed</td><td>hidden</td><td></td><td>result[2][1]: got 31, expected 33</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>failed</td><td>hidden</td><td></td><td>result[0][1]: got 3, expected 20</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result[2][1]: got 22, expected 23</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>failed</td><td>hidden</td><td></td><td>result[0][1]: got 18, expected 28</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>failed</td><td>hidden</td><td></td><td>result[4][1]: got 26, expected 32</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>failed</td><td>hidden</td><td></td><td>result[2][1]: got 37, expected 47</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result[0][1]: got 5, expected 12</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>failed</td><td>hidden</td><td></td><td>result[4][1]: got 37, expected 38</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-16</td><td>failed</td><td>hidden</td><td></td><td>result[2][1]: got 11, expected 18</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>failed</td><td>hidden</td><td></td><td>result[3][1]: got 34, expected 38</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-21</td><td>failed</td><td>hidden</td><td></td><td>result[1][1]: got 32, expected 37</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-23</td><td>failed</td><td>hidden</td><td></td><td>result[4][1]: got 38, expected 43</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-25</td><td>failed</td><td>hidden</td><td></td><td>result[0][1]: got 8, expected 16</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">2</td><td>Need type annotation for &#34;out&#34; (hint: &#34;out: list[&lt;type&gt;] = ...&#34;)</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.051</td><td class="num">0.149</td>
+            <td class="num">1496</td><td>NO</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.803</td><td class="num">0.194</td>
+            <td class="num">12264</td><td>NO</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">13.244</td><td class="num">0.310</td>
+            <td class="num">120296</td><td>NO</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">no-sort</td>
+    <td>incorrect_assumption</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">36.1</td>
+    
+    <td class="num">18</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">85</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">5/31</td>
+    <td>n^1.002 <span class="muted">(R² 0.9409)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: unsorted</span>
+    
+    <details><summary>26 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">unsorted</td><td>failed</td><td>hidden</td><td>yes</td><td>result[0][0]: got 8, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 18, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 32, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 21, expected 9</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 8, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 13, expected 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 36, expected 7</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 3, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 22, expected 13</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>failed</td><td>hidden</td><td></td><td>result[1][0]: got 34, expected 6</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 39, expected 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 15, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 9, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 20, expected 8</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 26, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 16, expected 11</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-16</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 25, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-17</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 33, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 28, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-19</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 22, expected 8</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-20</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 40, expected 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-21</td><td>failed</td><td>hidden</td><td></td><td>result[0][1]: got 14, expected 22</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-22</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 14, expected 6</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-23</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 34, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-24</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 30, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-25</td><td>failed</td><td>hidden</td><td></td><td>result[0][0]: got 7, expected 1</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">2</td><td>Need type annotation for &#34;out&#34; (hint: &#34;out: list[&lt;type&gt;] = ...&#34;)</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.059</td><td class="num">0.235</td>
+            <td class="num">424</td><td>NO</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.219</td><td class="num">0.083</td>
+            <td class="num">424</td><td>NO</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">5.996</td><td class="num">0.255</td>
+            <td class="num">640</td><td>NO</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-032 · Sort by Increasing Frequency <span class="muted">(algorithms/sorting, easy)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">29/29 tests passed (baseline, not scored)</td>
+      <td class="num">29/29</td>
+      <td>n^1.011</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">counter-key</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">100.0</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">29/29</td>
+    <td>n^0.887 <span class="muted">(R² 0.9808)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 29 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.115</td><td class="num">0.321</td>
+            <td class="num">2792</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.542</td><td class="num">0.108</td>
+            <td class="num">36304</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">6.845</td><td class="num">0.403</td>
+            <td class="num">357464</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">count-in-key</td>
+    <td>inefficient</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">83.8</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">30</td>
+    
+    <td class="num">50</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">29/29</td>
+    <td>n^1.748 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 29 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.231</td><td class="num">0.250</td>
+            <td class="num">8248</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">12.921</td><td class="num">0.171</td>
+            <td class="num">109944</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>timeout</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">ascending-ties</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">35.0</td>
+    
+    <td class="num">13</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">4/29</td>
+    <td>n^0.965 <span class="muted">(R² 0.9673)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: tie</span>
+    
+    <details><summary>25 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">tie</td><td>failed</td><td>hidden</td><td>yes</td><td>result[1]: got 2, expected 3</td></tr>
+        
+        <tr><td class="mono">negatives</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -1, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>failed</td><td>hidden</td><td></td><td>result[1]: got -5, expected 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -4, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -4, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 3, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -3, expected -1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 2, expected 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -3, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -2, expected 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -1, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got 1, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected -2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected -1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -3, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-16</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-17</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-19</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-20</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -4, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-21</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -2, expected 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-22</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-23</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-24</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -5, expected 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-25</td><td>failed</td><td>hidden</td><td></td><td>result[0]: got -3, expected 5</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.132</td><td class="num">0.342</td>
+            <td class="num">7664</td><td>NO</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.599</td><td class="num">0.458</td>
+            <td class="num">85096</td><td>NO</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">11.196</td><td class="num">0.141</td>
+            <td class="num">837408</td><td>NO</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-059 · Chunk Any Iterable <span class="muted">(python_fundamentals/iterators, easy)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">25/25 tests passed (baseline, not scored)</td>
+      <td class="num">25/25</td>
+      <td>n^0.972</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">islice-generator</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">100.0</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">25/25</td>
+    <td>n^0.776 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 25 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.022</td><td class="num">0.162</td>
+            <td class="num">2608</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.095</td><td class="num">0.239</td>
+            <td class="num">19024</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">0.568</td><td class="num">0.136</td>
+            <td class="num">184832</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">zip-trick</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">61.7</td>
+    
+    <td class="num">50</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">95</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">13/25</td>
+    <td>n^1.026 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: size-larger</span>
+    
+    <details><summary>12 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-01</td><td>failed</td><td>public</td><td></td><td>result: length 2, expected length 3</td></tr>
+        
+        <tr><td class="mono">size-larger</td><td>failed</td><td>hidden</td><td>yes</td><td>result: length 0, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>failed</td><td>hidden</td><td></td><td>result: length 0, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result: length 2, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>failed</td><td>hidden</td><td></td><td>result: length 4, expected length 5</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>failed</td><td>hidden</td><td></td><td>result: length 1, expected length 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>failed</td><td>hidden</td><td></td><td>result: length 2, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>failed</td><td>hidden</td><td></td><td>result: length 0, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result: length 2, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-17</td><td>failed</td><td>hidden</td><td></td><td>result: length 0, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>failed</td><td>hidden</td><td></td><td>result: length 2, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-20</td><td>failed</td><td>hidden</td><td></td><td>result: length 0, expected length 1</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>ruff</td><td class="mono">B905</td><td>warning</td><td class="num">5</td><td>`zip()` without an explicit `strict=` parameter</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.031</td><td class="num">0.314</td>
+            <td class="num">2632</td><td>NO</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.058</td><td class="num">0.356</td>
+            <td class="num">20104</td><td>NO</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">0.619</td><td class="num">0.235</td>
+            <td class="num">197400</td><td>NO</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">slicing</td>
+    <td>incorrect_assumption</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">20.9</td>
+    
+    <td class="num">4</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">1/25</td>
+    <td>—</td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: size-larger</span>
+    
+    <details><summary>24 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-01</td><td>error</td><td>public</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">empty</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">size-larger</td><td>error</td><td>hidden</td><td>yes</td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">exact</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-16</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-17</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-19</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-20</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">1000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">10000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-064 · Sliding Windows Generator <span class="muted">(python_fundamentals/generators, medium)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">25/25 tests passed (baseline, not scored)</td>
+      <td class="num">25/25</td>
+      <td>n^0.766</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">tee-islice</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">99.4</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">95</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">25/25</td>
+    <td>n^0.552 <span class="muted">(R² 0.931)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 25 tests passed</span>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>ruff</td><td class="mono">B905</td><td>warning</td><td class="num">10</td><td>`zip()` without an explicit `strict=` parameter</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.102</td><td class="num">0.252</td>
+            <td class="num">9912</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.199</td><td class="num">0.455</td>
+            <td class="num">89848</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">1.293</td><td class="num">0.362</td>
+            <td class="num">886168</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">partial</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">53.9</td>
+    
+    <td class="num">38</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">10/25</td>
+    <td>n^0.955 <span class="muted">(R² 0.999)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: too-short</span>
+    
+    <details><summary>15 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-01</td><td>failed</td><td>public</td><td></td><td>result: length 4, expected length 3</td></tr>
+        
+        <tr><td class="mono">too-short</td><td>failed</td><td>hidden</td><td>yes</td><td>result: length 2, expected length 0</td></tr>
+        
+        <tr><td class="mono">k-equals-n</td><td>failed</td><td>hidden</td><td></td><td>result: length 2, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>failed</td><td>hidden</td><td></td><td>result: length 6, expected length 4</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result: length 5, expected length 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>failed</td><td>hidden</td><td></td><td>result: length 2, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>failed</td><td>hidden</td><td></td><td>result: length 6, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>failed</td><td>hidden</td><td></td><td>result: length 5, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>failed</td><td>hidden</td><td></td><td>result: length 10, expected length 8</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>failed</td><td>hidden</td><td></td><td>result: length 10, expected length 8</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>failed</td><td>hidden</td><td></td><td>result: length 4, expected length 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>failed</td><td>hidden</td><td></td><td>result: length 5, expected length 2</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-16</td><td>failed</td><td>hidden</td><td></td><td>result: length 3, expected length 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>failed</td><td>hidden</td><td></td><td>result: length 5, expected length 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-20</td><td>failed</td><td>hidden</td><td></td><td>result: length 4, expected length 3</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.052</td><td class="num">0.504</td>
+            <td class="num">10128</td><td>NO</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.523</td><td class="num">0.189</td>
+            <td class="num">97296</td><td>NO</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">4.191</td><td class="num">0.180</td>
+            <td class="num">965616</td><td>NO</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">indexing</td>
+    <td>incorrect_assumption</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">20.9</td>
+    
+    <td class="num">4</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">1/25</td>
+    <td>—</td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: too-short</span>
+    
+    <details><summary>24 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-01</td><td>error</td><td>public</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">too-short</td><td>error</td><td>hidden</td><td>yes</td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">k-equals-n</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">empty</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-16</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-17</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-18</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-19</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-20</td><td>error</td><td>hidden</td><td></td><td>raised TypeError: object of type &#39;list_iterator&#39; has no len()</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">1000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">10000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-074 · CSV Totals per City <span class="muted">(data_processing/csv, easy)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">20/20 tests passed (baseline, not scored)</td>
+      <td class="num">20/20</td>
+      <td>n^0.907</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">csv-reader</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">97.6</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">85</td>
+    
+    <td class="num">92</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">20/20</td>
+    <td>n^1.111 <span class="muted">(R² 0.9981)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 20 tests passed</span>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">11</td><td>Need type annotation for &#34;out&#34;</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.096</td><td class="num">0.157</td>
+            <td class="num">25603</td><td>—</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">1.019</td><td class="num">0.148</td>
+            <td class="num">91809</td><td>—</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">15.940</td><td class="num">0.153</td>
+            <td class="num">751667</td><td>—</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">split-comma</td>
+    <td>incorrect_assumption</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">27.0</td>
+    
+    <td class="num">19</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">80</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">4/20</td>
+    <td>—</td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: quoted-commas</span>
+    
+    <details><summary>16 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">quoted-commas</td><td>error</td><td>hidden</td><td>yes</td><td>raised ValueError: could not convert string to float: &#39;&#34;New York&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39;Oslo&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39;São Paulo&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39;Kyiv&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39;Oslo&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39;Lima&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39;São Paulo&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: could not convert string to float: &#39; NY&#34;&#39;</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>2 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">3</td><td>Need type annotation for &#34;out&#34; (hint: &#34;out: dict[&lt;type&gt;, &lt;type&gt;] = ...&#34;)</td></tr>
+        
+        <tr><td>ruff</td><td class="mono">RUF059</td><td>warning</td><td class="num">5</td><td>Unpacked variable `name` is never used</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">1000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">10000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">int-amounts</td>
+    <td>incorrect_assumption</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">22.2</td>
+    
+    <td class="num">10</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">85</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">2/20</td>
+    <td>—</td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: quoted-commas</span>
+    
+    <details><summary>18 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">public-01</td><td>error</td><td>public</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;10.50&#39;</td></tr>
+        
+        <tr><td class="mono">quoted-commas</td><td>error</td><td>hidden</td><td>yes</td><td>raised ValueError: invalid literal for int() with base 10: &#39;1.5&#39;</td></tr>
+        
+        <tr><td class="mono">unicode-city</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;2.5&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;99.99&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-02</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;97.70&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-03</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;49.52&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-04</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;41.98&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-05</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;64.08&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;31.25&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;82.43&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-08</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;95.73&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;79.82&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;59.84&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-11</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;29.45&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-12</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;16.88&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-13</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;23.32&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-14</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;36.96&#39;</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-15</td><td>error</td><td>hidden</td><td></td><td>raised ValueError: invalid literal for int() with base 10: &#39;45.17&#39;</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">6</td><td>Need type annotation for &#34;out&#34; (hint: &#34;out: dict[&lt;type&gt;, &lt;type&gt;] = ...&#34;)</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">1000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+        <tr><td class="num">10000</td><td>error</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-080 · Group Records by Key <span class="muted">(data_processing/transformation, easy)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">4/4 tests passed (baseline, not scored)</td>
+      <td class="num">4/4</td>
+      <td>n^0.819</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">defaultdict</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">100.0</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">4/4</td>
+    <td>n^1.099 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 4 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.031</td><td class="num">0.415</td>
+            <td class="num">8552</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.197</td><td class="num">0.605</td>
+            <td class="num">17032</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">2.473</td><td class="num">0.383</td>
+            <td class="num">93288</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">per-key-scan</td>
+    <td>inefficient</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">89.8</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">46</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">99</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">4/4</td>
+    <td>n^0.976 <span class="muted">(R² 0.9999)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 4 tests passed</span>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>ruff</td><td class="mono">E501</td><td>style</td><td class="num">6</td><td>Line too long (127 &gt; 88)</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.443</td><td class="num">0.300</td>
+            <td class="num">7792</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">4.345</td><td class="num">0.402</td>
+            <td class="num">15216</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">39.740</td><td class="num">0.263</td>
+            <td class="num">91472</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">keyerror</td>
+    <td>poor_error_handling</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">75.6</td>
+    
+    <td class="num">60</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">85</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">3/4</td>
+    <td>n^0.834 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: missing-key</span>
+    
+    <details><summary>1 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">missing-key</td><td>error</td><td>hidden</td><td>yes</td><td>raised KeyError: &#39;t&#39;</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>mypy</td><td class="mono">var-annotated</td><td>error</td><td class="num">2</td><td>Need type annotation for &#34;out&#34; (hint: &#34;out: dict[&lt;type&gt;, &lt;type&gt;] = ...&#34;)</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.045</td><td class="num">0.264</td>
+            <td class="num">7288</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.154</td><td class="num">0.309</td>
+            <td class="num">14752</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">1.052</td><td class="num">0.483</td>
+            <td class="num">91008</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-089 · Maximum Subarray Sum <span class="muted">(advanced/optimization, medium)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">30/30 tests passed (baseline, not scored)</td>
+      <td class="num">30/30</td>
+      <td>n^0.872</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">prefix-min</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">99.1</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">95</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">30/30</td>
+    <td>n^0.805 <span class="muted">(R² 0.9976)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 30 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.094</td><td class="num">0.168</td>
+            <td class="num">416</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.702</td><td class="num">0.427</td>
+            <td class="num">416</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">3.820</td><td class="num">0.256</td>
+            <td class="num">416</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">quadratic</td>
+    <td>inefficient</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">79.9</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">10</td>
+    
+    <td class="num">50</td>
+    
+    <td class="num">99</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">30/30</td>
+    <td>n^1.947 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 30 tests passed</span>
+    
+    
+    <details><summary>1 static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        
+        <tr><td>ruff</td><td class="mono">PLR1730</td><td>style</td><td class="num">9</td><td>Replace `if` statement with `best = max(best, total)`</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.515</td><td class="num">0.215</td>
+            <td class="num">288</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">45.632</td><td class="num">0.087</td>
+            <td class="num">396</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>timeout</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">zero-seed</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">92.3</td>
+    
+    <td class="num">87</td>
+    
+    <td class="num">98</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">27/30</td>
+    <td>n^0.809 <span class="muted">(R² 0.9946)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">1 critical test(s) failed: all-negative</span>
+    
+    <details><summary>3 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">all-negative</td><td>failed</td><td>hidden</td><td>yes</td><td>result: got 0, expected -1</td></tr>
+        
+        <tr><td class="mono">empty</td><td>missing_exception</td><td>hidden</td><td></td><td>expected ValueError to be raised, but a value was returned</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>failed</td><td>hidden</td><td></td><td>result: got 0, expected -3</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.067</td><td class="num">0.162</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.552</td><td class="num">0.069</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">2.802</td><td class="num">0.170</td>
+            <td class="num">360</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+<h3>TASK-090 · Count Distinct K-Difference Pairs <span class="muted">(advanced/optimization, medium)</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">31/31 tests passed (baseline, not scored)</td>
+      <td class="num">31/31</td>
+      <td>n^0.982</td></tr>
+  
+  
+  <tr>
+    <td class="num">1</td>
+    <td class="mono">sorted-two-pointer</td>
+    <td>correct</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">94.9</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">73</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">31/31</td>
+    <td>n^0.959 <span class="muted">(R² 0.9996)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 31 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.051</td><td class="num">0.414</td>
+            <td class="num">1048</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.501</td><td class="num">0.464</td>
+            <td class="num">12208</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">4.238</td><td class="num">0.128</td>
+            <td class="num">120224</td><td>yes</td></tr>
+        
+      </table>
+      
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">2</td>
+    <td class="mono">all-pairs</td>
+    <td>inefficient</td>
+    <td><span class="tier all_passed">all_passed</span></td>
+    <td class="num">78.1</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">0</td>
+    
+    <td class="num">50</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">31/31</td>
+    <td>n^2.13 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">all 31 tests passed</span>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.301</td><td class="num">0.129</td>
+            <td class="num">4136</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">40.567</td><td class="num">0.038</td>
+            <td class="num">24964</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>timeout</td><td class="num">—</td><td class="num">—</td>
+            <td class="num">—</td><td>—</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication</div>
+    </details>
+    
+  </td></tr>
+  
+  <tr>
+    <td class="num">3</td>
+    <td class="mono">set-only</td>
+    <td>edge_case_bug</td>
+    <td><span class="tier critical_failure">critical_failure</span></td>
+    <td class="num">80.4</td>
+    
+    <td class="num">70</td>
+    
+    <td class="num">87</td>
+    
+    <td class="num">98</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">100</td>
+    
+    <td class="num">—</td>
+    
+    <td class="num">23/31</td>
+    <td>n^1.017 <span class="muted">(R² 1.0)</span></td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">2 critical test(s) failed: k-zero, k-zero-unique</span>
+    
+    <details><summary>8 failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        
+        <tr><td class="mono">k-zero</td><td>failed</td><td>hidden</td><td>yes</td><td>result: got 4, expected 1</td></tr>
+        
+        <tr><td class="mono">k-zero-unique</td><td>failed</td><td>hidden</td><td>yes</td><td>result: got 3, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-01</td><td>failed</td><td>hidden</td><td></td><td>result: got 3, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-06</td><td>failed</td><td>hidden</td><td></td><td>result: got 8, expected 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-07</td><td>failed</td><td>hidden</td><td></td><td>result: got 5, expected 0</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-09</td><td>failed</td><td>hidden</td><td></td><td>result: got 5, expected 1</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-10</td><td>failed</td><td>hidden</td><td></td><td>result: got 7, expected 3</td></tr>
+        
+        <tr><td class="mono">gen-rand-1-22</td><td>failed</td><td>hidden</td><td></td><td>result: got 7, expected 2</td></tr>
+        
+      </table>
+    </details>
+    
+    
+    
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        
+        <tr><td class="num">100</td><td>ok</td><td class="num">0.040</td><td class="num">0.282</td>
+            <td class="num">10704</td><td>yes</td></tr>
+        
+        <tr><td class="num">1000</td><td>ok</td><td class="num">0.229</td><td class="num">0.277</td>
+            <td class="num">41424</td><td>yes</td></tr>
+        
+        <tr><td class="num">10000</td><td>ok</td><td class="num">2.383</td><td class="num">0.696</td>
+            <td class="num">655824</td><td>yes</td></tr>
+        
+      </table>
+      <div class="muted">Caveats: only two reliable points; the exponent is a rough indication; 1 point(s) below 0.05 ms were excluded</div>
+    </details>
+    
+  </td></tr>
+  
+</table>
+
+
+<h2>Run environment</h2>
+<table>
+  <tr><th>aicb_version</th><td class="mono">0.1.0</td></tr><tr><th>host_python</th><td class="mono">3.12.16</td></tr><tr><th>platform</th><td class="mono">Linux-6.18.33.2-microsoft-standard-WSL2-x86_64-with-glibc2.41</td></tr><tr><th>worker_host</th><td class="mono">240ffe02c71b</td></tr><tr><th>executor</th><td class="mono">docker</td></tr>
+  <tr><th>configuration</th><td class="mono">{&#39;task_keys&#39;: [&#39;TASK-001&#39;, &#39;TASK-002&#39;, &#39;TASK-031&#39;, &#39;TASK-032&#39;, &#39;TASK-059&#39;, &#39;TASK-064&#39;, &#39;TASK-074&#39;, &#39;TASK-080&#39;, &#39;TASK-089&#39;, &#39;TASK-090&#39;], &#39;candidate_keys&#39;: None, &#39;run_perf&#39;: True, &#39;run_static&#39;: True, &#39;perf_sizes&#39;: [100, 1000, 10000], &#39;include_human_review&#39;: True}</td></tr>
+</table>
+</body>
+</html>

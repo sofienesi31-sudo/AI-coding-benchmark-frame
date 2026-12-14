@@ -196,14 +196,18 @@ export function EvaluationPage() {
 }
 
 function StaticMetrics({ metrics }: { metrics: Record<string, any> }) {
-  if (!metrics) return null;
-  const keys = ["max_complexity", "mean_complexity", "maintainability_index", "loc", "sloc"].filter((k) => metrics[k] !== undefined && metrics[k] !== null);
-  if (!keys.length) return null;
+  if (!metrics || !metrics.cyclomatic) return null;
+  const items: [string, string][] = [
+    ["max cyclomatic complexity", String(metrics.cyclomatic.max)],
+    ["mean complexity", String(metrics.cyclomatic.average)],
+    ["maintainability index", metrics.maintainability_index != null ? Number(metrics.maintainability_index).toFixed(1) : "—"],
+    ["source lines", String(metrics.raw?.sloc ?? "—")],
+  ];
   return (
-    <div className="mb-2 flex flex-wrap gap-3 text-[13px]">
-      {keys.map((k) => (
+    <div className="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px]">
+      {items.map(([k, v]) => (
         <span key={k}>
-          <span className="muted">{humanize(k)}</span> <b className="tabular-nums">{typeof metrics[k] === "number" ? Number(metrics[k]).toFixed(Number.isInteger(metrics[k]) ? 0 : 1) : String(metrics[k])}</b>
+          <span className="muted">{k}</span> <b className="tabular-nums">{v}</b>
         </span>
       ))}
     </div>

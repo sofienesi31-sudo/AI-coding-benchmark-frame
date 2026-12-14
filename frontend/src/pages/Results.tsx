@@ -10,7 +10,7 @@ import { useSelectedRun } from "../lib/hooks";
 import type { EvaluationSummary, Page, Run } from "../lib/types";
 
 const KINDS = ["correct", "inefficient", "edge_case_bug", "incorrect_assumption", "poor_error_handling", "maintainability"];
-const CATEGORIES = ["algorithms", "data_structures", "python_fundamentals", "data_processing", "advanced_python"];
+const CATEGORIES = ["algorithms", "data_structures", "python_fundamentals", "data_processing", "advanced"];
 
 export function ResultsPage() {
   const { can } = useAuth();

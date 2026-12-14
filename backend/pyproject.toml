@@ -1,0 +1,65 @@
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[project]
+name = "aicb"
+version = "0.1.0"
+description = "AI Coding Benchmark & Automated Code Reviewer: reproducible evaluation of AI-generated Python solutions"
+readme = "README.md"
+requires-python = ">=3.12"
+license = { text = "MIT" }
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn[standard]>=0.30",
+    "pydantic>=2.8,<3",
+    "pydantic-settings>=2.4,<3",
+    "sqlalchemy>=2.0.32,<2.1",
+    "psycopg[binary]>=3.2,<4",
+    "pyyaml>=6.0",
+    "jinja2>=3.1",
+    "pyjwt>=2.9,<3",
+    "hypothesis>=6.100,<7",
+    # Static analysis tools are runtime dependencies: the evaluator invokes them.
+    "ruff>=0.6",
+    "mypy>=1.11",
+    "radon>=6.0",
+    "bandit>=1.7.9",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-cov>=5.0",
+    "httpx>=0.27",
+]
+
+[project.scripts]
+aicb = "aicb.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/aicb"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "docker: requires a running Docker daemon and the sandbox image",
+    "slow: long-running test",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+extend-exclude = ["src/aicb/sandbox/harness"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "SIM", "RUF"]
+ignore = ["RUF012"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+exclude = ["src/aicb/sandbox/harness/"]

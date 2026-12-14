@@ -1,0 +1,881 @@
+# Category A - Data structures: arrays and strings.
+# All tasks and candidates in this dataset are SYNTHETIC benchmark material written
+# for this project. Flawed candidates are deliberate; each documents why it exists.
+
+- id: TASK-001
+  slug: two-sum-indices
+  title: Two Sum (indices)
+  category: data_structures
+  subcategory: arrays
+  difficulty: easy
+  description: >-
+    Given a list of integers `nums` and an integer `target`, return the indices
+    `[i, j]` with `i < j` of the two distinct positions whose values add up to
+    `target`. Exactly one valid pair exists.
+  input_spec: "nums: list[int], 2 <= len(nums) <= 10^5; target: int"
+  output_spec: "list[int] with exactly two indices [i, j], i < j"
+  constraints:
+    - Exactly one pair of distinct indices sums to target.
+    - Values may be negative and may repeat.
+    - The same index must not be used twice.
+  expected_behavior: >-
+    Linear time with a hash map is expected. The function must not pair an element
+    with itself when target == 2 * nums[i] and that value occurs only once.
+  known_failure_patterns:
+    - id: self-pairing
+      description: Building the lookup table first lets an element pair with itself.
+    - id: sorted-indices
+      description: Sorting the list and returning indices into the sorted copy.
+    - id: quadratic-scan
+      description: Nested loops are correct but time out on large inputs.
+  invocation: {entry_point: two_sum}
+  examples:
+    - args: [[2, 7, 11, 15], 9]
+      expected: [0, 1]
+    - args: [[3, 2, 4], 6]
+      expected: [1, 2]
+  tests:
+    - id: equal-values
+      args: [[3, 3], 6]
+      expected: [0, 1]
+      tags: [duplicates, boundary]
+      critical: true
+    - id: self-pair-trap
+      description: 3 + 3 = 6 would use index 0 twice.
+      args: [[3, 5, 1, 0], 6]
+      expected: [1, 2]
+      tags: [regression]
+      critical: true
+    - id: negatives
+      args: [[-3, 4, 3, 90], 0]
+      expected: [0, 2]
+      tags: [negative]
+    - id: unsorted-input
+      args: [[10, -2, 5, 7, 1], 3]
+      expected: [1, 2]
+      tags: [ordering]
+      critical: true
+    - id: pair-at-end
+      args: [[1, 2, 3, 4, 5, 6, 7, 100, 200], 300]
+      expected: [7, 8]
+      tags: [boundary]
+  generated:
+    - named: two_sum
+      params: {n: 30}
+      count: 15
+      seed: 1
+  performance:
+    named: perf_two_sum
+    sizes: [100, 1000, 10000, 100000]
+    repeats: 5
+    timeout_s: 20
+    note: Answer pair is placed at the end of the list, the worst case for scans.
+  reference: |
+    def two_sum(nums: list[int], target: int) -> list[int]:
+        seen: dict[int, int] = {}
+        for j, value in enumerate(nums):
+            i = seen.get(target - value)
+            if i is not None:
+                return [i, j]
+            seen[value] = j
+        raise ValueError("no pair sums to target")
+  candidates:
+    - key: hash-map
+      title: Single-pass hash map
+      kind: correct
+      rationale: Idiomatic linear-time solution; baseline for comparison.
+      expected_outcome: Passes all tests; linear time growth.
+      code: |
+        def two_sum(nums, target):
+            index_of = {}
+            for j, value in enumerate(nums):
+                complement = target - value
+                if complement in index_of:
+                    return [index_of[complement], j]
+                index_of[value] = j
+            return []
+    - key: brute-force
+      title: Nested loops
+      kind: inefficient
+      rationale: Correct but quadratic; shows that the performance stage separates it from the linear solution.
+      expected_outcome: Passes all correctness tests; times out or is far slower at n >= 10,000.
+      code: |
+        def two_sum(nums, target):
+            for i in range(len(nums)):
+                for j in range(i + 1, len(nums)):
+                    if nums[i] + nums[j] == target:
+                        return [i, j]
+            return []
+    - key: prebuilt-map
+      title: Two-pass map without self check
+      kind: edge_case_bug
+      rationale: >-
+        Typical AI-generated bug: building the full index map first, then matching any
+        complement, including the element itself.
+      expected_outcome: Fails self-pair-trap (returns [0, 0]) and similar generated cases.
+      code: |
+        def two_sum(nums, target):
+            index_of = {value: i for i, value in enumerate(nums)}
+            for i, value in enumerate(nums):
+                j = index_of.get(target - value)
+                if j is not None:
+                    return sorted([i, j])
+            return []
+    - key: sort-two-pointer
+      title: Two pointers on a sorted copy
+      kind: incorrect_assumption
+      rationale: >-
+        Applies the sorted-array technique but returns positions in the sorted copy
+        instead of the original list.
+      expected_outcome: Passes only when the input is already sorted.
+      code: |
+        def two_sum(nums, target):
+            values = sorted(nums)
+            lo, hi = 0, len(values) - 1
+            while lo < hi:
+                total = values[lo] + values[hi]
+                if total == target:
+                    return [lo, hi]
+                if total < target:
+                    lo += 1
+                else:
+                    hi -= 1
+            return []
+
+- id: TASK-002
+  slug: maximum-subarray-sum
+  title: Maximum Subarray Sum
+  category: data_structures
+  subcategory: arrays
+  difficulty: medium
+  description: >-
+    Return the largest sum of a non-empty contiguous subarray of `nums`.
+    Raise `ValueError` for an empty list.
+  input_spec: "nums: list[int], 0 <= len(nums) <= 10^5"
+  output_spec: "int: the maximum contiguous subarray sum"
+  constraints:
+    - The subarray must contain at least one element.
+    - An empty input is invalid and must raise ValueError.
+  expected_behavior: Kadane's algorithm in O(n) time and O(1) extra space.
+  known_failure_patterns:
+    - id: zero-initialisation
+      description: Initialising the running best to 0 returns 0 for all-negative inputs.
+    - id: empty-input
+      description: Returning 0 (or crashing with IndexError) instead of raising ValueError.
+  invocation: {entry_point: max_subarray_sum}
+  examples:
+    - args: [[-2, 1, -3, 4, -1, 2, 1, -5, 4]]
+      expected: 6
+  tests:
+    - id: all-negative
+      args: [[-3, -1, -2]]
+      expected: -1
+      tags: [negative]
+      critical: true
+    - id: single
+      args: [[5]]
+      expected: 5
+      tags: [single, boundary]
+    - id: empty
+      args: [[]]
+      expect_error: ValueError
+      tags: [empty, invalid]
+    - id: zeros
+      args: [[0, 0, 0]]
+      expected: 0
+      tags: [boundary]
+    - id: big-values
+      args: [[1000000000000, -1, 1000000000000]]
+      expected: 1999999999999
+      tags: [overflow]
+  generated:
+    - args: [{list: {of: {int: [-50, 50]}, len: [1, 40]}}]
+      count: 20
+      seed: 2
+    - strategy: hypothesis
+      args: [{list: {of: {int: [-1000, 1000]}, len: [1, 25]}}]
+      count: 20
+      tags: [property]
+  performance:
+    args: [{list: {of: {int: [-1000, 1000]}, len: ["$n", "$n"]}}]
+  reference: |
+    def max_subarray_sum(nums: list[int]) -> int:
+        if not nums:
+            raise ValueError("nums must not be empty")
+        best = current = nums[0]
+        for value in nums[1:]:
+            current = max(value, current + value)
+            best = max(best, current)
+        return best
+  candidates:
+    - key: kadane
+      title: Kadane with first-element initialisation
+      kind: correct
+      rationale: Standard linear solution.
+      expected_outcome: Passes all tests; linear growth.
+      code: |
+        def max_subarray_sum(nums: list[int]) -> int:
+            if len(nums) == 0:
+                raise ValueError("empty input")
+            best = current = nums[0]
+            for x in nums[1:]:
+                current = x if current < 0 else current + x
+                if current > best:
+                    best = current
+            return best
+    - key: zero-init
+      title: Kadane initialised to zero
+      kind: edge_case_bug
+      rationale: Very common generated variant; correct for inputs with a positive element only.
+      expected_outcome: Fails all-negative (returns 0) and the empty-input test.
+      code: |
+        def max_subarray_sum(nums):
+            best = 0
+            current = 0
+            for x in nums:
+                current = max(0, current + x)
+                best = max(best, current)
+            return best
+    - key: all-pairs
+      title: Enumerate all subarrays
+      kind: inefficient
+      rationale: Correct O(n^2) enumeration; included to exercise performance comparison.
+      expected_outcome: Passes all tests; quadratic growth, times out at large n.
+      code: |
+        def max_subarray_sum(nums):
+            if not nums:
+                raise ValueError("nums must not be empty")
+            best = nums[0]
+            for i in range(len(nums)):
+                total = 0
+                for j in range(i, len(nums)):
+                    total += nums[j]
+                    best = max(best, total)
+            return best
+
+- id: TASK-003
+  slug: rotate-array-right
+  title: Rotate Array Right
+  category: data_structures
+  subcategory: arrays
+  difficulty: easy
+  description: >-
+    Return a new list containing `nums` rotated to the right by `k` steps.
+    `k` may be larger than the length of the list. The input must not be modified.
+  input_spec: "nums: list[int]; k: int >= 0"
+  output_spec: "list[int]: the rotated copy"
+  constraints:
+    - k can exceed len(nums).
+    - An empty list rotates to an empty list.
+  expected_behavior: Normalise k modulo the length (guarding the empty case) and slice.
+  known_failure_patterns:
+    - id: no-modulo
+      description: Slicing with k > len(nums) without reducing k.
+    - id: empty-modulo
+      description: k % len(nums) raises ZeroDivisionError for an empty list.
+  invocation: {entry_point: rotate_right}
+  examples:
+    - args: [[1, 2, 3, 4, 5, 6, 7], 3]
+      expected: [5, 6, 7, 1, 2, 3, 4]
+  tests:
+    - id: k-zero
+      args: [[1, 2, 3], 0]
+      expected: [1, 2, 3]
+      tags: [boundary]
+    - id: k-larger-than-n
+      args: [[1, 2], 5]
+      expected: [2, 1]
+      tags: [boundary]
+      critical: true
+    - id: k-equals-n
+      args: [[1, 2, 3], 3]
+      expected: [1, 2, 3]
+      tags: [boundary]
+    - id: empty
+      args: [[], 3]
+      expected: []
+      tags: [empty]
+      critical: true
+    - id: single
+      args: [[9], 100]
+      expected: [9]
+      tags: [single]
+  generated:
+    - args: [{list: {of: {int: [-9, 9]}, len: [0, 12]}}, {int: [0, 30]}]
+      count: 25
+      seed: 3
+  performance:
+    args: [{list: {of: {int: [0, 1000]}, len: ["$n", "$n"]}}, {int: ["$n/2", "$n/2"]}]
+  reference: |
+    def rotate_right(nums: list[int], k: int) -> list[int]:
+        if not nums:
+            return []
+        k %= len(nums)
+        return nums[-k:] + nums[:-k] if k else list(nums)
+  candidates:
+    - key: slice-mod
+      title: Slicing with modulo
+      kind: correct
+      rationale: Idiomatic O(n) slicing solution.
+      expected_outcome: Passes all tests.
+      code: |
+        def rotate_right(nums, k):
+            n = len(nums)
+            if n == 0:
+                return []
+            k = k % n
+            return nums[n - k:] + nums[:n - k]
+    - key: no-modulo
+      title: Slicing without normalising k
+      kind: edge_case_bug
+      rationale: Works for k <= n, which is all that the public example shows.
+      expected_outcome: Fails k-larger-than-n and generated cases with k > n.
+      code: |
+        def rotate_right(nums, k):
+            if k == 0:
+                return list(nums)
+            return nums[-k:] + nums[:-k]
+    - key: unguarded-modulo
+      title: Modulo without empty check
+      kind: poor_error_handling
+      rationale: Shows a crash on empty input (ZeroDivisionError) rather than a wrong value.
+      expected_outcome: Raises ZeroDivisionError on the empty test.
+      code: |
+        def rotate_right(nums, k):
+            k = k % len(nums)
+            return nums[-k:] + nums[:-k] if k else nums[:]
+    - key: step-by-step
+      title: Rotate one step at a time
+      kind: inefficient
+      rationale: Correct but O(n * k) via repeated insert at the front.
+      expected_outcome: Passes all tests; much slower for large n and k.
+      code: |
+        def rotate_right(nums, k):
+            result = list(nums)
+            if not result:
+                return result
+            for _ in range(k % len(result)):
+                result.insert(0, result.pop())
+            return result
+
+- id: TASK-004
+  slug: product-except-self
+  title: Product of Array Except Self
+  category: data_structures
+  subcategory: arrays
+  difficulty: medium
+  description: >-
+    Return a list where position i holds the product of all elements of `nums`
+    except `nums[i]`, without using division.
+  input_spec: "nums: list[int], 2 <= len(nums) <= 10^5"
+  output_spec: "list[int] of the same length"
+  constraints:
+    - Inputs may contain zero, one or several zeros.
+    - Division must not be relied on (zeros make it invalid).
+  expected_behavior: Prefix and suffix products in O(n).
+  known_failure_patterns:
+    - id: division
+      description: total // nums[i] fails with zeros (ZeroDivisionError or wrong values).
+    - id: quadratic
+      description: Recomputing each product from scratch is O(n^2).
+  invocation: {entry_point: product_except_self}
+  examples:
+    - args: [[1, 2, 3, 4]]
+      expected: [24, 12, 8, 6]
+  tests:
+    - id: one-zero
+      args: [[1, 0, 3]]
+      expected: [0, 3, 0]
+      tags: [boundary]
+      critical: true
+    - id: two-zeros
+      args: [[0, 2, 0]]
+      expected: [0, 0, 0]
+      tags: [boundary]
+    - id: negatives-zero
+      args: [[-1, 1, 0, -3, 3]]
+      expected: [0, 0, 9, 0, 0]
+      tags: [negative]
+    - id: pair
+      args: [[5, 7]]
+      expected: [7, 5]
+      tags: [boundary]
+  generated:
+    - args: [{list: {of: {int: [-4, 4]}, len: [2, 12]}}]
+      count: 25
+      seed: 4
+  performance:
+    args: [{list: {of: {choice: [-1, 1]}, len: ["$n", "$n"]}}]
+    note: Values are +/-1 so big-integer growth does not dominate the measurement.
+  reference: |
+    def product_except_self(nums: list[int]) -> list[int]:
+        n = len(nums)
+        result = [1] * n
+        prefix = 1
+        for i in range(n):
+            result[i] = prefix
+            prefix *= nums[i]
+        suffix = 1
+        for i in range(n - 1, -1, -1):
+            result[i] *= suffix
+            suffix *= nums[i]
+        return result
+  candidates:
+    - key: prefix-suffix
+      title: Prefix and suffix passes
+      kind: correct
+      rationale: Expected linear solution.
+      expected_outcome: Passes all tests.
+      code: |
+        def product_except_self(nums):
+            left = [1] * len(nums)
+            for i in range(1, len(nums)):
+                left[i] = left[i - 1] * nums[i - 1]
+            right = 1
+            out = left[:]
+            for i in reversed(range(len(nums))):
+                out[i] = left[i] * right
+                right *= nums[i]
+            return out
+    - key: division
+      title: Total product divided by each element
+      kind: incorrect_assumption
+      rationale: Assumes no zeros; the most common shortcut.
+      expected_outcome: Raises ZeroDivisionError on inputs containing zero.
+      code: |
+        def product_except_self(nums):
+            total = 1
+            for x in nums:
+                total *= x
+            return [total // x for x in nums]
+    - key: nested
+      title: Recompute every product
+      kind: inefficient
+      rationale: Correct O(n^2) version for performance comparison.
+      expected_outcome: Passes correctness tests; quadratic growth.
+      code: |
+        def product_except_self(nums):
+            out = []
+            for i in range(len(nums)):
+                p = 1
+                for j, x in enumerate(nums):
+                    if i != j:
+                        p *= x
+                out.append(p)
+            return out
+
+- id: TASK-005
+  slug: valid-palindrome
+  title: Valid Palindrome (alphanumeric, case-insensitive)
+  category: data_structures
+  subcategory: strings
+  difficulty: easy
+  description: >-
+    Return True if `s` reads the same forwards and backwards after removing every
+    character that is not alphanumeric (`str.isalnum`, Unicode-aware) and comparing
+    case-insensitively (`str.casefold`).
+  input_spec: "s: str, may contain Unicode, punctuation and whitespace"
+  output_spec: "bool"
+  constraints:
+    - Digits are alphanumeric and must be kept.
+    - The empty string is a palindrome.
+  expected_behavior: Two pointers or a filtered, case-folded copy; O(n).
+  known_failure_patterns:
+    - id: alpha-only
+      description: Using isalpha drops digits, so "0P" is wrongly accepted.
+    - id: case-sensitive
+      description: Forgetting to normalise case.
+  invocation: {entry_point: is_palindrome}
+  examples:
+    - args: ["A man, a plan, a canal: Panama"]
+      expected: true
+    - args: ["race a car"]
+      expected: false
+  tests:
+    - id: empty
+      args: [""]
+      expected: true
+      tags: [empty]
+    - id: punctuation-only
+      args: [".,"]
+      expected: true
+      tags: [boundary]
+    - id: digit-letter
+      args: ["0P"]
+      expected: false
+      tags: [regression]
+      critical: true
+    - id: unicode-accents
+      args: ["Été"]
+      expected: true
+      tags: [unicode]
+    - id: mixed-case
+      args: ["No 'x' in Nixon"]
+      expected: true
+      tags: [basic]
+  generated:
+    - strategy: hypothesis
+      args: [{str: {alphabet: "abAB01 ,.", len: [0, 12]}}]
+      count: 30
+      tags: [property]
+  performance:
+    args: [{str: {alphabet: "ab", len: ["$n", "$n"]}}]
+  reference: |
+    def is_palindrome(s: str) -> bool:
+        cleaned = [c.casefold() for c in s if c.isalnum()]
+        return cleaned == cleaned[::-1]
+  candidates:
+    - key: two-pointers
+      title: Two pointers
+      kind: correct
+      rationale: O(1) extra space idiomatic solution.
+      expected_outcome: Passes all tests.
+      code: |
+        def is_palindrome(s: str) -> bool:
+            i, j = 0, len(s) - 1
+            while i < j:
+                if not s[i].isalnum():
+                    i += 1
+                elif not s[j].isalnum():
+                    j -= 1
+                elif s[i].casefold() != s[j].casefold():
+                    return False
+                else:
+                    i += 1
+                    j -= 1
+            return True
+    - key: alpha-only
+      title: Filters with isalpha
+      kind: edge_case_bug
+      rationale: Plausible misreading of "alphanumeric" as "letters".
+      expected_outcome: Fails digit-letter and generated cases containing digits.
+      code: |
+        def is_palindrome(s):
+            t = "".join(c.lower() for c in s if c.isalpha())
+            return t == t[::-1]
+    - key: case-sensitive
+      title: No case normalisation
+      kind: edge_case_bug
+      rationale: Passes lowercase inputs only.
+      expected_outcome: Fails the Panama example and mixed-case tests.
+      code: |
+        def is_palindrome(s):
+            t = [c for c in s if c.isalnum()]
+            return t == t[::-1]
+
+- id: TASK-006
+  slug: longest-substring-no-repeat
+  title: Longest Substring Without Repeating Characters
+  category: data_structures
+  subcategory: strings
+  difficulty: medium
+  description: >-
+    Return the length of the longest substring of `s` that contains no repeated
+    character. Characters are Unicode code points.
+  input_spec: "s: str, 0 <= len(s) <= 10^5"
+  output_spec: "int"
+  constraints:
+    - The empty string has answer 0.
+  expected_behavior: Sliding window with last-seen positions; the left edge never moves backwards.
+  known_failure_patterns:
+    - id: left-moves-back
+      description: Setting left = last[c] + 1 without max() lets the window move backwards ("abba").
+    - id: distinct-count
+      description: Returning the number of distinct characters instead of a window length.
+  invocation: {entry_point: length_of_longest_substring}
+  examples:
+    - args: ["abcabcbb"]
+      expected: 3
+    - args: ["pwwkew"]
+      expected: 3
+  tests:
+    - id: all-same
+      args: ["bbbbb"]
+      expected: 1
+      tags: [duplicates]
+    - id: empty
+      args: [""]
+      expected: 0
+      tags: [empty]
+    - id: abba
+      args: ["abba"]
+      expected: 2
+      tags: [regression]
+      critical: true
+    - id: space
+      args: [" "]
+      expected: 1
+      tags: [whitespace]
+    - id: cjk
+      args: ["日本日本語"]
+      expected: 3
+      tags: [unicode]
+    - id: tmmzuxt
+      args: ["tmmzuxt"]
+      expected: 5
+      tags: [regression]
+  generated:
+    - args: [{str: {alphabet: "abc", len: [0, 15]}}]
+      count: 20
+      seed: 6
+    - strategy: hypothesis
+      args: [{str: {alphabet: "abcd", len: [0, 12]}}]
+      count: 20
+      tags: [property]
+  performance:
+    args: [{str: {alphabet: "printable", len: ["$n", "$n"]}}]
+  reference: |
+    def length_of_longest_substring(s: str) -> int:
+        last: dict[str, int] = {}
+        left = best = 0
+        for right, ch in enumerate(s):
+            if ch in last and last[ch] >= left:
+                left = last[ch] + 1
+            last[ch] = right
+            best = max(best, right - left + 1)
+        return best
+  candidates:
+    - key: window-set
+      title: Sliding window with a set
+      kind: correct
+      rationale: Correct alternative that shrinks the window one character at a time.
+      expected_outcome: Passes all tests.
+      code: |
+        def length_of_longest_substring(s):
+            window = set()
+            left = 0
+            best = 0
+            for ch in s:
+                while ch in window:
+                    window.remove(s[left])
+                    left += 1
+                window.add(ch)
+                best = max(best, len(window))
+            return best
+    - key: left-backwards
+      title: Window edge can move backwards
+      kind: edge_case_bug
+      rationale: Classic bug that example inputs do not reveal.
+      expected_outcome: Fails abba and tmmzuxt-style inputs.
+      code: |
+        def length_of_longest_substring(s):
+            last = {}
+            left = best = 0
+            for i, ch in enumerate(s):
+                if ch in last:
+                    left = last[ch] + 1
+                last[ch] = i
+                best = max(best, i - left + 1)
+            return best
+    - key: distinct-chars
+      title: Counts distinct characters
+      kind: incorrect_assumption
+      rationale: Confuses the question with "number of distinct characters".
+      expected_outcome: Fails pwwkew and most generated inputs.
+      code: |
+        def length_of_longest_substring(s):
+            return len(set(s))
+
+- id: TASK-007
+  slug: run-length-compress
+  title: Run-Length String Compression
+  category: data_structures
+  subcategory: strings
+  difficulty: easy
+  description: >-
+    Compress `s` by replacing each maximal run of a repeated character with the
+    character followed by the run length ("aabccc" -> "a2b1c3"). Return the original
+    string if the compressed form is not strictly shorter.
+  input_spec: "s: str (any Unicode)"
+  output_spec: "str"
+  constraints:
+    - Counts may have several digits ("a12").
+    - Ties in length keep the original string.
+  expected_behavior: Single pass over runs (e.g. itertools.groupby).
+  known_failure_patterns:
+    - id: last-run-dropped
+      description: Forgetting to flush the final run after the loop.
+    - id: always-compress
+      description: Ignoring the "strictly shorter" rule.
+  invocation: {entry_point: compress}
+  examples:
+    - args: ["aabcccccaaa"]
+      expected: "a2b1c5a3"
+  tests:
+    - id: no-gain
+      args: ["abc"]
+      expected: "abc"
+      tags: [basic]
+      critical: true
+    - id: empty
+      args: [""]
+      expected: ""
+      tags: [empty]
+    - id: multi-digit
+      args: ["aaaaaaaaaaaa"]
+      expected: "a12"
+      tags: [boundary]
+      critical: true
+    - id: equal-length
+      args: ["aabb"]
+      expected: "aabb"
+      tags: [boundary]
+    - id: unicode
+      args: ["ééé"]
+      expected: "é3"
+      tags: [unicode]
+    - id: ends-with-run
+      args: ["abbbbbbb"]
+      expected: "a1b7"
+      tags: [regression]
+  generated:
+    - args: [{str: {alphabet: "ab", len: [0, 20]}}]
+      count: 25
+      seed: 7
+  reference: |
+    from itertools import groupby
+
+
+    def compress(s: str) -> str:
+        parts = [f"{ch}{sum(1 for _ in run)}" for ch, run in groupby(s)]
+        packed = "".join(parts)
+        return packed if len(packed) < len(s) else s
+  candidates:
+    - key: manual-loop
+      title: Manual loop with flush
+      kind: correct
+      rationale: Correct explicit loop; checks that the final run is flushed.
+      expected_outcome: Passes all tests.
+      code: |
+        def compress(s):
+            if not s:
+                return s
+            out = []
+            count = 1
+            for prev, cur in zip(s, s[1:]):
+                if cur == prev:
+                    count += 1
+                else:
+                    out.append(prev + str(count))
+                    count = 1
+            out.append(s[-1] + str(count))
+            packed = "".join(out)
+            return packed if len(packed) < len(s) else s
+    - key: drops-last-run
+      title: Final run never flushed
+      kind: edge_case_bug
+      rationale: Off-by-one at the end of the loop, frequently produced by models.
+      expected_outcome: Fails the example and every input whose final run matters.
+      code: |
+        def compress(s):
+            out = []
+            count = 1
+            for i in range(1, len(s)):
+                if s[i] == s[i - 1]:
+                    count += 1
+                else:
+                    out.append(s[i - 1] + str(count))
+                    count = 1
+            packed = "".join(out)
+            return packed if len(packed) < len(s) else s
+    - key: always-compress
+      title: Always returns the compressed form
+      kind: incorrect_assumption
+      rationale: Ignores the requirement to keep the original when there is no gain.
+      expected_outcome: Fails no-gain and equal-length tests.
+      code: |
+        from itertools import groupby
+
+
+        def compress(s):
+            return "".join(c + str(len(list(g))) for c, g in groupby(s))
+
+- id: TASK-008
+  slug: is-anagram
+  title: Valid Anagram
+  category: data_structures
+  subcategory: strings
+  difficulty: easy
+  description: >-
+    Return True if `b` is a rearrangement of exactly the same characters as `a`
+    (same multiset of code points). Comparison is case-sensitive.
+  input_spec: "a: str; b: str"
+  output_spec: "bool"
+  constraints:
+    - Character counts matter, not just the set of characters.
+    - Comparison is case-sensitive; no normalisation is applied.
+  expected_behavior: Compare character counts (collections.Counter) in O(n).
+  known_failure_patterns:
+    - id: set-compare
+      description: Comparing set(a) == set(b) ignores multiplicities.
+    - id: case-folding
+      description: Lower-casing both strings changes the specified semantics.
+  invocation: {entry_point: is_anagram}
+  examples:
+    - args: ["anagram", "nagaram"]
+      expected: true
+    - args: ["rat", "car"]
+      expected: false
+  tests:
+    - id: multiplicity
+      args: ["aab", "abb"]
+      expected: false
+      tags: [duplicates]
+      critical: true
+    - id: empty
+      args: ["", ""]
+      expected: true
+      tags: [empty]
+    - id: unicode
+      args: ["ñaño", "oñañ"]
+      expected: true
+      tags: [unicode]
+    - id: case-sensitive
+      args: ["Abc", "abc"]
+      expected: false
+      tags: [regression]
+    - id: length-differs
+      args: ["a", "aa"]
+      expected: false
+      tags: [boundary]
+  generated:
+    - strategy: hypothesis
+      args: [{str: {alphabet: "aabB", len: [0, 6]}}, {str: {alphabet: "aabB", len: [0, 6]}}]
+      count: 30
+      tags: [property]
+  performance:
+    args: [{str: {alphabet: "lower", len: ["$n", "$n"]}}, {str: {alphabet: "lower", len: ["$n", "$n"]}}]
+  reference: |
+    from collections import Counter
+
+
+    def is_anagram(a: str, b: str) -> bool:
+        return len(a) == len(b) and Counter(a) == Counter(b)
+  candidates:
+    - key: sorted
+      title: Compare sorted strings
+      kind: correct
+      rationale: Correct O(n log n) alternative.
+      expected_outcome: Passes all tests; slightly slower growth than counting.
+      code: |
+        def is_anagram(a, b):
+            return sorted(a) == sorted(b)
+    - key: set-compare
+      title: Set comparison
+      kind: edge_case_bug
+      rationale: Ignores character counts; passes both public examples.
+      expected_outcome: Fails multiplicity and length-differs tests.
+      code: |
+        def is_anagram(a, b):
+            return set(a) == set(b)
+    - key: lowercased
+      title: Case-insensitive comparison
+      kind: incorrect_assumption
+      rationale: Adds normalisation the specification does not ask for.
+      expected_outcome: Fails the case-sensitive test.
+      code: |
+        from collections import Counter
+
+
+        def is_anagram(a, b):
+            return Counter(a.lower()) == Counter(b.lower())

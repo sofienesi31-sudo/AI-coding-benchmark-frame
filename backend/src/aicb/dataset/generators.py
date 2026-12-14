@@ -136,7 +136,7 @@ def gen_value(spec: Any, rng: random.Random, n: int | None = None) -> Any:
         else:
             items = [gen_value(body["of"], rng, n) for _ in range(length)]
         if body.get("sorted"):
-            items.sort()
+            items.sort(reverse=body["sorted"] == "desc")
         return items
     if kind == "seq":
         return [gen_value(s, rng, n) for s in body]
@@ -185,7 +185,9 @@ def to_strategy(spec: Any) -> st.SearchStrategy[Any]:
         lo, hi = body.get("len", [0, 10])
         unique_by = (lambda x: canonical_json(encode(x))) if body.get("unique") else None
         strat = st.lists(to_strategy(body["of"]), min_size=int(lo), max_size=int(hi), unique_by=unique_by)
-        return strat.map(sorted) if body.get("sorted") else strat
+        if body.get("sorted"):
+            return strat.map(lambda xs: sorted(xs, reverse=body["sorted"] == "desc"))
+        return strat
     if kind == "seq":
         return st.tuples(*(to_strategy(s) for s in body)).map(list)
     if kind == "dict":
@@ -403,6 +405,58 @@ def _nested_dict(rng: random.Random, depth: int = 3, width: int = 3) -> list[Any
     return [build(depth)]
 
 
+def _queries(rng: random.Random, n: int, q: int) -> list[list[int]]:
+    out = []
+    for _ in range(q):
+        lo = rng.randrange(n)
+        out.append([lo, rng.randrange(lo, n)])
+    return out
+
+
+@named("range_queries")
+def _range_queries(rng: random.Random, n: int = 10, q: int = 5) -> list[Any]:
+    size = rng.randint(1, n)
+    return [[rng.randint(-20, 20) for _ in range(size)], _queries(rng, size, rng.randint(0, q))]
+
+
+@named("perf_range_queries")
+def _perf_range_queries(rng: random.Random, n: int) -> list[Any]:
+    return [[rng.randint(-1000, 1000) for _ in range(n)], _queries(rng, n, n)]
+
+
+@named("perf_matrices")
+def _perf_matrices(rng: random.Random, n: int) -> list[Any]:
+    def matrix() -> list[list[int]]:
+        return [[rng.randint(-9, 9) for _ in range(n)] for _ in range(n)]
+
+    return [matrix(), matrix()]
+
+
+@named("perf_lru_ops")
+def _perf_lru_ops(rng: random.Random, n: int) -> list[Any]:
+    capacity = max(1, n // 10)
+    keys = max(2, n // 5)
+    ops: list[Any] = []
+    for _ in range(n):
+        key = rng.randrange(keys)
+        ops.append(["get", [key]] if rng.random() < 0.5 else ["put", [key, rng.randint(0, 99)]])
+    return [[capacity], ops]
+
+
+@named("nested_list")
+def _nested_list(rng: random.Random, depth: int = 4, width: int = 4) -> list[Any]:
+    def build(d: int) -> list[Any]:
+        out: list[Any] = []
+        for _ in range(rng.randint(0, width)):
+            if d > 0 and rng.random() < 0.4:
+                out.append(build(d - 1))
+            else:
+                out.append(rng.choice([rng.randint(-9, 9), "s", "ab", None, True]))
+        return out
+
+    return [build(depth)]
+
+
 @named("perf_two_sum")
 def _perf_two_sum(rng: random.Random, n: int) -> list[Any]:
     # Answer pair placed at the end: worst case for naive scans. Uniqueness by
@@ -466,6 +520,40 @@ def _perf_text(rng: random.Random, n: int, vocab: int = 500) -> list[Any]:
 def _perf_sorted_with_target(rng: random.Random, n: int) -> list[Any]:
     nums = sorted(rng.sample(range(-10 * n, 10 * n), n))
     return [nums, nums[-1] + 1]  # absent target: forces a full search
+
+
+@named("skewed_tree")
+def _skewed_tree(rng: random.Random, n: int = 1500) -> list[Any]:
+    """Right-skewed tree of depth n in level-order form: [1, None, 2, None, 3, ...]."""
+    out: list[Any] = []
+    for i in range(1, n + 1):
+        out.extend([i, None])
+    return [out[:-1]]
+
+
+@named("perf_grid")
+def _perf_grid(rng: random.Random, n: int, p: float = 0.45) -> list[Any]:
+    side = max(1, int(n ** 0.5))
+    return _grid(rng, rows=side, cols=side, p=p)
+
+
+@named("perf_queue_ops")
+def _perf_queue_ops(rng: random.Random, n: int) -> list[Any]:
+    ops: list[Any] = [["push", [i]] for i in range(n)] + [["pop", []] for _ in range(n)]
+    return [[], ops]
+
+
+@named("perf_rotated")
+def _perf_rotated(rng: random.Random, n: int) -> list[Any]:
+    values = sorted(rng.sample(range(-10 * n, 10 * n), n))
+    pivot = rng.randrange(n)
+    return [values[pivot:] + values[:pivot], 10 * n + 1]  # absent target
+
+
+@named("perf_graph_path")
+def _perf_graph_path(rng: random.Random, n: int) -> list[Any]:
+    count, edges = _perf_graph(rng, n=n)
+    return [count, edges, 0, n - 1]
 
 
 def run_named(name: str, rng: random.Random, params: dict[str, Any], n: int | None = None) -> list[Any]:

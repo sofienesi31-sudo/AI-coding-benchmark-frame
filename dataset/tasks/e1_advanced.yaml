@@ -1,0 +1,1476 @@
+# Category E - Advanced: optimization, memory efficiency, complexity, concurrency,
+# numerical correctness. Synthetic material.
+
+- id: TASK-089
+  slug: max-subarray-sum
+  title: Maximum Subarray Sum
+  category: advanced
+  subcategory: optimization
+  difficulty: medium
+  description: >-
+    Return the largest sum of a non-empty contiguous subarray. An empty list raises
+    ValueError.
+  input_spec: "nums: list[int]"
+  output_spec: "int"
+  constraints:
+    - The subarray must be non-empty, so all-negative input returns the largest element.
+    - Target O(n) time, O(1) extra space.
+  expected_behavior: Kadane's algorithm seeded with the first element.
+  known_failure_patterns:
+    - id: zero-seed
+      description: Initialising the best sum to 0 returns 0 for all-negative input.
+    - id: brute-force
+      description: Enumerating all subarrays is O(n^2) or worse.
+  invocation: {entry_point: max_subarray_sum}
+  examples:
+    - args: [[-2, 1, -3, 4, -1, 2, 1, -5, 4]]
+      expected: 6
+  tests:
+    - id: all-negative
+      args: [[-3, -1, -2]]
+      expected: -1
+      tags: [negative, regression]
+      critical: true
+    - id: single
+      args: [[5]]
+      expected: 5
+      tags: [single]
+    - id: empty
+      args: [[]]
+      expect_error: ValueError
+      tags: [empty, invalid]
+    - id: whole-array
+      args: [[1, 2, 3]]
+      expected: 6
+      tags: [basic]
+  generated:
+    - args: [{list: {of: {int: [-20, 20]}, len: [1, 15]}}]
+      count: 25
+      seed: 89
+  performance:
+    args: [{list: {of: {int: [-100, 100]}, len: ["$n", "$n"]}}]
+  reference: |
+    def max_subarray_sum(nums: list[int]) -> int:
+        if not nums:
+            raise ValueError("nums must be non-empty")
+        best = current = nums[0]
+        for value in nums[1:]:
+            current = max(value, current + value)
+            best = max(best, current)
+        return best
+  candidates:
+    - key: prefix-min
+      title: Prefix sums with running minimum
+      kind: correct
+      rationale: Equivalent O(n) formulation.
+      expected_outcome: Passes all tests.
+      code: |
+        def max_subarray_sum(nums):
+            if not nums:
+                raise ValueError("empty input")
+            best = float("-inf")
+            prefix = 0
+            lowest = 0
+            for x in nums:
+                prefix += x
+                best = max(best, prefix - lowest)
+                lowest = min(lowest, prefix)
+            return best
+    - key: zero-seed
+      title: Kadane seeded with zero
+      kind: edge_case_bug
+      rationale: Classic textbook slip that implicitly allows an empty subarray.
+      expected_outcome: Fails all-negative and empty.
+      code: |
+        def max_subarray_sum(nums):
+            best = current = 0
+            for x in nums:
+                current = max(0, current + x)
+                best = max(best, current)
+            return best
+    - key: quadratic
+      title: All subarrays with running sums
+      kind: inefficient
+      rationale: Correct, O(n^2).
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def max_subarray_sum(nums):
+            if not nums:
+                raise ValueError("empty input")
+            best = nums[0]
+            for i in range(len(nums)):
+                total = 0
+                for j in range(i, len(nums)):
+                    total += nums[j]
+                    if total > best:
+                        best = total
+            return best
+
+- id: TASK-090
+  slug: k-diff-pairs
+  title: Count Distinct K-Difference Pairs
+  category: advanced
+  subcategory: optimization
+  difficulty: medium
+  description: >-
+    Count distinct value pairs (a, b) from `nums` with b - a == k. For k == 0 a pair
+    needs the value to occur at least twice. k < 0 raises ValueError.
+  input_spec: "nums: list[int]; k: int"
+  output_spec: "int"
+  constraints:
+    - Pairs are counted by value, not by index.
+  expected_behavior: Counter of values; O(n).
+  known_failure_patterns:
+    - id: k-zero
+      description: A set-based check counts every value as a pair with itself when k == 0.
+    - id: quadratic
+      description: Checking every pair of values.
+  invocation: {entry_point: count_k_diff_pairs}
+  examples:
+    - args: [[3, 1, 4, 1, 5], 2]
+      expected: 2
+  tests:
+    - id: k-zero
+      args: [[1, 3, 1, 5, 4], 0]
+      expected: 1
+      tags: [boundary, duplicates]
+      critical: true
+    - id: k-zero-unique
+      args: [[1, 2, 3], 0]
+      expected: 0
+      tags: [boundary]
+      critical: true
+    - id: duplicates
+      args: [[1, 1, 1, 2, 2], 1]
+      expected: 1
+      tags: [duplicates]
+    - id: negative-k
+      args: [[1, 2], -1]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: empty
+      args: [[], 3]
+      expected: 0
+      tags: [empty]
+  generated:
+    - args: [{list: {of: {int: [-6, 6]}, len: [0, 12]}}, {int: [0, 4]}]
+      count: 25
+      seed: 90
+  performance:
+    args: [{list: {of: {int: ["-$n", "$n"]}, len: ["$n", "$n"]}}, {const: 3}]
+  reference: |
+    from collections import Counter
+
+
+    def count_k_diff_pairs(nums: list[int], k: int) -> int:
+        if k < 0:
+            raise ValueError("k must be >= 0")
+        counts = Counter(nums)
+        if k == 0:
+            return sum(1 for c in counts.values() if c > 1)
+        return sum(1 for value in counts if value + k in counts)
+  candidates:
+    - key: sorted-two-pointer
+      title: Sort and two pointers
+      kind: correct
+      rationale: O(n log n) correct alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        def count_k_diff_pairs(nums, k):
+            if k < 0:
+                raise ValueError("negative k")
+            vals = sorted(nums)
+            count, i, j, n = 0, 0, 0, len(vals)
+            while j < n:
+                if i == j or vals[j] - vals[i] < k:
+                    j += 1
+                elif vals[j] - vals[i] > k:
+                    i += 1
+                else:
+                    count += 1
+                    a, b = vals[i], vals[j]
+                    while i < n and vals[i] == a:
+                        i += 1
+                    while j < n and vals[j] == b:
+                        j += 1
+            return count
+    - key: set-only
+      title: Set membership for every k
+      kind: edge_case_bug
+      rationale: Correct for k > 0, wrong for k == 0.
+      expected_outcome: Fails k-zero and k-zero-unique.
+      code: |
+        def count_k_diff_pairs(nums, k):
+            if k < 0:
+                raise ValueError("negative k")
+            values = set(nums)
+            return sum(1 for v in values if v + k in values)
+    - key: all-pairs
+      title: Checks all index pairs
+      kind: inefficient
+      rationale: Correct but O(n^2).
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def count_k_diff_pairs(nums, k):
+            if k < 0:
+                raise ValueError("negative k")
+            pairs = set()
+            for i in range(len(nums)):
+                for j in range(len(nums)):
+                    if i != j and nums[j] - nums[i] == k:
+                        pairs.add((nums[i], nums[j]))
+            return len(pairs)
+
+- id: TASK-091
+  slug: longest-unique-substring
+  title: Longest Substring Without Repeats
+  category: advanced
+  subcategory: optimization
+  difficulty: medium
+  description: Return the length of the longest substring of `s` with no repeated character.
+  input_spec: "s: str"
+  output_spec: "int"
+  constraints:
+    - Target O(n) time.
+  expected_behavior: Sliding window with the last index of each character.
+  known_failure_patterns:
+    - id: restart-window
+      description: Restarting the window at the duplicate itself loses valid characters ("dvdf").
+    - id: brute-force
+      description: Checking every substring.
+  invocation: {entry_point: longest_unique_substring}
+  examples:
+    - args: ["abcabcbb"]
+      expected: 3
+  tests:
+    - id: dvdf
+      args: ["dvdf"]
+      expected: 3
+      tags: [regression]
+      critical: true
+    - id: empty
+      args: [""]
+      expected: 0
+      tags: [empty]
+    - id: all-same
+      args: ["bbbb"]
+      expected: 1
+      tags: [duplicates]
+    - id: unicode
+      args: ["ééa😀é"]
+      expected: 3
+      tags: [unicode]
+    - id: abba
+      args: ["abba"]
+      expected: 2
+      tags: [boundary]
+      critical: true
+  generated:
+    - args: [{str: {alphabet: abc, len: [0, 15]}}]
+      count: 25
+      seed: 91
+  performance:
+    args: [{str: {alphabet: lower, len: ["$n", "$n"]}}]
+  reference: |
+    def longest_unique_substring(s: str) -> int:
+        last: dict[str, int] = {}
+        start = best = 0
+        for i, ch in enumerate(s):
+            if ch in last and last[ch] >= start:
+                start = last[ch] + 1
+            last[ch] = i
+            best = max(best, i - start + 1)
+        return best
+  candidates:
+    - key: set-window
+      title: Set-based window shrinking
+      kind: correct
+      rationale: Correct O(n) alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        def longest_unique_substring(s):
+            seen = set()
+            left = best = 0
+            for right, ch in enumerate(s):
+                while ch in seen:
+                    seen.remove(s[left])
+                    left += 1
+                seen.add(ch)
+                best = max(best, right - left + 1)
+            return best
+    - key: restart
+      title: Restarts the window at the duplicate
+      kind: edge_case_bug
+      rationale: Clears the window instead of moving its start past the earlier occurrence.
+      expected_outcome: Fails dvdf.
+      code: |
+        def longest_unique_substring(s):
+            window = ""
+            best = 0
+            for ch in s:
+                if ch in window:
+                    window = ""
+                window += ch
+                best = max(best, len(window))
+            return best
+    - key: no-start-check
+      title: Ignores whether the previous index is inside the window
+      kind: edge_case_bug
+      rationale: Moves the window start backwards on stale indices.
+      expected_outcome: Fails abba.
+      code: |
+        def longest_unique_substring(s):
+            last = {}
+            start = best = 0
+            for i, ch in enumerate(s):
+                if ch in last:
+                    start = last[ch] + 1
+                last[ch] = i
+                best = max(best, i - start + 1)
+            return best
+    - key: cubic
+      title: Checks every substring
+      kind: inefficient
+      rationale: Correct but O(n^3) in the worst case.
+      expected_outcome: Passes all tests; times out on large perf workloads.
+      code: |
+        def longest_unique_substring(s):
+            best = 0
+            for i in range(len(s)):
+                for j in range(i + 1, len(s) + 1):
+                    if len(set(s[i:j])) == j - i:
+                        best = max(best, j - i)
+            return best
+
+- id: TASK-092
+  slug: streaming-variance
+  title: Streaming Mean and Variance
+  category: advanced
+  subcategory: memory_efficiency
+  difficulty: hard
+  description: >-
+    Consume an iterator of floats once and return [count, mean, population variance].
+    Use O(1) memory and a numerically stable method. An empty input raises ValueError.
+  input_spec: "values: iterator of floats"
+  output_spec: "[int, float, float]"
+  constraints:
+    - Values may share a large offset (e.g. 1e9 + small noise); the result must stay accurate.
+    - Do not store the values.
+  expected_behavior: Welford's online algorithm.
+  known_failure_patterns:
+    - id: sum-of-squares
+      description: E[x^2] - E[x]^2 suffers catastrophic cancellation for large offsets.
+    - id: materialise
+      description: list(values) uses O(n) memory.
+  invocation: {entry_point: stream_stats, arg_adapters: [iter]}
+  comparison: {mode: float, rel_tol: 1.0e-6, abs_tol: 1.0e-9}
+  examples:
+    - args: [[2.0, 4.0, 4.0, 4.0, 5.0, 5.0, 7.0, 9.0]]
+      expected: [8, 5.0, 4.0]
+  tests:
+    - id: large-offset
+      args: [[1000000000.5, 1000000001.0, 1000000001.5]]
+      expected: [3, 1000000001.0, 0.16666666666666666]
+      tags: [boundary, regression]
+      critical: true
+    - id: single
+      args: [[3.5]]
+      expected: [1, 3.5, 0.0]
+      tags: [single]
+    - id: empty
+      args: [[]]
+      expect_error: ValueError
+      tags: [empty, invalid]
+  generated:
+    - args: [{list: {of: {float: [-1000, 1000], round: 3}, len: [1, 20]}}]
+      count: 20
+      seed: 92
+  performance:
+    args: [{list: {of: {float: [0, 1]}, len: ["$n", "$n"]}}]
+    note: Memory growth is the interesting signal here; time is linear for every candidate.
+  reference: |
+    from collections.abc import Iterable
+
+
+    def stream_stats(values: Iterable[float]) -> list:
+        count = 0
+        mean = 0.0
+        m2 = 0.0
+        for value in values:
+            count += 1
+            delta = value - mean
+            mean += delta / count
+            m2 += delta * (value - mean)
+        if count == 0:
+            raise ValueError("no values")
+        return [count, mean, m2 / count]
+  candidates:
+    - key: shifted-sums
+      title: Shifted data (first value as pivot)
+      kind: correct
+      rationale: Shifting by the first value removes the offset before squaring.
+      expected_outcome: Passes all tests.
+      code: |
+        def stream_stats(values):
+            it = iter(values)
+            try:
+                pivot = next(it)
+            except StopIteration:
+                raise ValueError("empty") from None
+            n, s, sq = 1, 0.0, 0.0
+            for v in it:
+                d = v - pivot
+                n += 1
+                s += d
+                sq += d * d
+            mean_d = s / n
+            return [n, pivot + mean_d, sq / n - mean_d * mean_d]
+    - key: naive
+      title: Sum of squares formula
+      kind: incorrect_assumption
+      rationale: Assumes values are small; catastrophic cancellation otherwise.
+      expected_outcome: Fails large-offset.
+      code: |
+        def stream_stats(values):
+            n = s = sq = 0
+            for v in values:
+                n += 1
+                s += v
+                sq += v * v
+            if n == 0:
+                raise ValueError("empty")
+            mean = s / n
+            return [n, mean, sq / n - mean * mean]
+    - key: materialise
+      title: Stores every value
+      kind: inefficient
+      rationale: Correct two-pass computation with O(n) memory.
+      expected_outcome: Passes all tests; memory grows linearly.
+      code: |
+        def stream_stats(values):
+            data = list(values)
+            if not data:
+                raise ValueError("empty")
+            mean = sum(data) / len(data)
+            return [len(data), mean, sum((x - mean) ** 2 for x in data) / len(data)]
+
+- id: TASK-093
+  slug: stream-top-k
+  title: Top-K Largest from a Stream
+  category: advanced
+  subcategory: memory_efficiency
+  difficulty: medium
+  description: >-
+    Return the k largest values of an iterator in descending order, using O(k)
+    memory. k == 0 returns []; k < 0 raises ValueError.
+  input_spec: "values: iterator of ints; k: int"
+  output_spec: "list[int] (descending)"
+  constraints:
+    - Duplicates are kept.
+    - k may exceed the number of values.
+  expected_behavior: A size-k min-heap (heapq), then sort descending.
+  known_failure_patterns:
+    - id: heap-order
+      description: Returning the heap's internal order instead of sorting it.
+    - id: sort-all
+      description: Sorting the whole stream uses O(n) memory.
+  invocation: {entry_point: top_k, arg_adapters: [iter, null]}
+  examples:
+    - args: [[5, 1, 9, 3, 7], 3]
+      expected: [9, 7, 5]
+  tests:
+    - id: duplicates
+      args: [[4, 4, 4, 1], 2]
+      expected: [4, 4]
+      tags: [duplicates]
+    - id: k-zero
+      args: [[1, 2], 0]
+      expected: []
+      tags: [boundary]
+    - id: k-large
+      args: [[2, 3, 1], 10]
+      expected: [3, 2, 1]
+      tags: [boundary]
+      critical: true
+    - id: negative-k
+      args: [[1], -1]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{list: {of: {int: [-50, 50]}, len: [0, 20]}}, {int: [0, 6]}]
+      count: 25
+      seed: 93
+  performance:
+    args: [{list: {of: {int: [0, 1000000]}, len: ["$n", "$n"]}}, {const: 10}]
+  reference: |
+    import heapq
+    from collections.abc import Iterable
+
+
+    def top_k(values: Iterable[int], k: int) -> list[int]:
+        if k < 0:
+            raise ValueError("k must be >= 0")
+        if k == 0:
+            return []
+        heap: list[int] = []
+        for value in values:
+            if len(heap) < k:
+                heapq.heappush(heap, value)
+            elif value > heap[0]:
+                heapq.heapreplace(heap, value)
+        return sorted(heap, reverse=True)
+  candidates:
+    - key: nlargest
+      title: heapq.nlargest
+      kind: correct
+      rationale: Standard library, O(k) memory.
+      expected_outcome: Passes all tests.
+      code: |
+        import heapq
+
+
+        def top_k(values, k):
+            if k < 0:
+                raise ValueError("k must be non-negative")
+            return heapq.nlargest(k, values)
+    - key: heap-order
+      title: Returns heap order
+      kind: edge_case_bug
+      rationale: The heap invariant is not a sorted order.
+      expected_outcome: Fails the example and k-large.
+      code: |
+        import heapq
+
+
+        def top_k(values, k):
+            if k < 0:
+                raise ValueError("k must be non-negative")
+            if k == 0:
+                return []
+            heap = []
+            for v in values:
+                if len(heap) < k:
+                    heapq.heappush(heap, v)
+                else:
+                    heapq.heappushpop(heap, v)
+            return heap
+    - key: sort-all
+      title: Sorts the whole stream
+      kind: inefficient
+      rationale: Correct with O(n) memory and O(n log n) time.
+      expected_outcome: Passes all tests; memory grows with n.
+      code: |
+        def top_k(values, k):
+            if k < 0:
+                raise ValueError("k must be non-negative")
+            return sorted(values, reverse=True)[:k]
+
+- id: TASK-094
+  slug: range-sum-queries
+  title: Range Sum Queries
+  category: advanced
+  subcategory: complexity
+  difficulty: easy
+  description: >-
+    Given `nums` and a list of inclusive [lo, hi] index ranges, return the sum of each
+    range. A query with lo > hi, lo < 0 or hi >= len(nums) raises ValueError.
+  input_spec: "nums: list[int]; queries: list[[lo, hi]]"
+  output_spec: "list[int]"
+  constraints:
+    - Target O(n + q) using prefix sums.
+    - Negative indices are invalid, not Python-style wrap-around.
+  expected_behavior: Build a prefix-sum array once, answer each query in O(1).
+  known_failure_patterns:
+    - id: exclusive-end
+      description: Treating hi as exclusive.
+    - id: wraparound
+      description: Negative indices silently index from the end.
+    - id: per-query-slice
+      description: sum(nums[lo:hi + 1]) per query is O(n * q).
+  invocation: {entry_point: range_sums}
+  examples:
+    - args: [[1, 2, 3, 4], [[0, 1], [1, 3], [2, 2]]]
+      expected: [3, 9, 3]
+  tests:
+    - id: single-element
+      args: [[5], [[0, 0]]]
+      expected: [5]
+      tags: [single, boundary]
+      critical: true
+    - id: no-queries
+      args: [[1, 2], []]
+      expected: []
+      tags: [empty]
+    - id: negatives
+      args: [[-1, -2, 3], [[0, 2], [0, 0]]]
+      expected: [0, -1]
+      tags: [negative]
+    - id: hi-out-of-range
+      args: [[1, 2], [[0, 2]]]
+      expect_error: ValueError
+      tags: [invalid]
+      critical: true
+    - id: negative-index
+      args: [[1, 2, 3], [[-1, 2]]]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: reversed-range
+      args: [[1, 2, 3], [[2, 1]]]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - named: range_queries
+      params: {n: 10, q: 6}
+      count: 20
+      seed: 94
+  performance:
+    named: perf_range_queries
+  reference: |
+    from itertools import accumulate
+
+
+    def range_sums(nums: list[int], queries: list[list[int]]) -> list[int]:
+        prefix = [0, *accumulate(nums)]
+        out = []
+        for lo, hi in queries:
+            if not 0 <= lo <= hi < len(nums):
+                raise ValueError(f"invalid range [{lo}, {hi}]")
+            out.append(prefix[hi + 1] - prefix[lo])
+        return out
+  candidates:
+    - key: manual-prefix
+      title: Hand-built prefix array
+      kind: correct
+      rationale: Same algorithm with explicit loops.
+      expected_outcome: Passes all tests.
+      code: |
+        def range_sums(nums, queries):
+            prefix = [0] * (len(nums) + 1)
+            for i, x in enumerate(nums):
+                prefix[i + 1] = prefix[i] + x
+            result = []
+            for lo, hi in queries:
+                if lo < 0 or hi >= len(nums) or lo > hi:
+                    raise ValueError("bad query")
+                result.append(prefix[hi + 1] - prefix[lo])
+            return result
+    - key: exclusive-end
+      title: Treats hi as exclusive
+      kind: edge_case_bug
+      rationale: Off-by-one on the inclusive bound.
+      expected_outcome: Fails the example and single-element.
+      code: |
+        from itertools import accumulate
+
+
+        def range_sums(nums, queries):
+            prefix = [0, *accumulate(nums)]
+            out = []
+            for lo, hi in queries:
+                if not 0 <= lo <= hi < len(nums):
+                    raise ValueError("bad query")
+                out.append(prefix[hi] - prefix[lo])
+            return out
+    - key: no-validation
+      title: No range validation
+      kind: poor_error_handling
+      rationale: Python slicing hides invalid ranges instead of reporting them.
+      expected_outcome: Fails hi-out-of-range, negative-index and reversed-range.
+      code: |
+        from itertools import accumulate
+
+
+        def range_sums(nums, queries):
+            prefix = [0, *accumulate(nums)]
+            return [prefix[min(hi, len(nums) - 1) + 1] - prefix[lo] for lo, hi in queries]
+    - key: slice-per-query
+      title: Slice and sum per query
+      kind: inefficient
+      rationale: Correct but O(n * q).
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def range_sums(nums, queries):
+            out = []
+            for lo, hi in queries:
+                if not 0 <= lo <= hi < len(nums):
+                    raise ValueError("bad query")
+                out.append(sum(nums[lo:hi + 1]))
+            return out
+
+- id: TASK-095
+  slug: count-inversions
+  title: Count Inversions
+  category: advanced
+  subcategory: complexity
+  difficulty: hard
+  description: Count pairs i < j with nums[i] > nums[j] (strictly greater).
+  input_spec: "nums: list[int]"
+  output_spec: "int"
+  constraints:
+    - Equal elements do not form an inversion.
+    - Target O(n log n).
+  expected_behavior: Merge sort that counts cross inversions while merging.
+  known_failure_patterns:
+    - id: equal-as-inversion
+      description: Using >= when merging counts equal pairs.
+    - id: quadratic
+      description: Checking every pair.
+  invocation: {entry_point: count_inversions}
+  examples:
+    - args: [[2, 4, 1, 3, 5]]
+      expected: 3
+  tests:
+    - id: equal
+      args: [[2, 2, 2]]
+      expected: 0
+      tags: [duplicates, regression]
+      critical: true
+    - id: reversed
+      args: [[5, 4, 3, 2, 1]]
+      expected: 10
+      tags: [basic]
+    - id: empty
+      args: [[]]
+      expected: 0
+      tags: [empty]
+    - id: mixed-duplicates
+      args: [[3, 1, 3, 1]]
+      expected: 3
+      tags: [duplicates]
+      critical: true
+  generated:
+    - args: [{list: {of: {int: [-5, 5]}, len: [0, 15]}}]
+      count: 25
+      seed: 95
+  performance:
+    args: [{list: {of: {int: [0, "$n"]}, len: ["$n", "$n"]}}]
+  reference: |
+    def count_inversions(nums: list[int]) -> int:
+        def sort(values: list[int]) -> tuple[list[int], int]:
+            if len(values) <= 1:
+                return values, 0
+            mid = len(values) // 2
+            left, a = sort(values[:mid])
+            right, b = sort(values[mid:])
+            merged: list[int] = []
+            count = a + b
+            i = j = 0
+            while i < len(left) and j < len(right):
+                if left[i] <= right[j]:
+                    merged.append(left[i])
+                    i += 1
+                else:
+                    merged.append(right[j])
+                    count += len(left) - i
+                    j += 1
+            merged.extend(left[i:])
+            merged.extend(right[j:])
+            return merged, count
+
+        return sort(list(nums))[1]
+  candidates:
+    - key: bisect-insort
+      title: Bisect into a sorted prefix
+      kind: correct
+      rationale: Correct; insort is O(n) per insert in the worst case, but fast in practice.
+      expected_outcome: Passes all tests.
+      code: |
+        import bisect
+
+
+        def count_inversions(nums):
+            seen = []
+            total = 0
+            for x in nums:
+                total += len(seen) - bisect.bisect_right(seen, x)
+                bisect.insort(seen, x)
+            return total
+    - key: merge-ge
+      title: Merge with < instead of <=
+      kind: edge_case_bug
+      rationale: Counts equal elements as inversions.
+      expected_outcome: Fails equal and mixed-duplicates.
+      code: |
+        def count_inversions(nums):
+            def go(a):
+                if len(a) < 2:
+                    return a, 0
+                m = len(a) // 2
+                l, x = go(a[:m])
+                r, y = go(a[m:])
+                out, c, i, j = [], x + y, 0, 0
+                while i < len(l) and j < len(r):
+                    if l[i] < r[j]:
+                        out.append(l[i]); i += 1
+                    else:
+                        out.append(r[j]); c += len(l) - i; j += 1
+                return out + l[i:] + r[j:], c
+            return go(nums)[1]
+    - key: all-pairs
+      title: All pairs
+      kind: inefficient
+      rationale: Correct, O(n^2).
+      expected_outcome: Passes all tests; times out on large workloads.
+      code: |
+        def count_inversions(nums):
+            n = len(nums)
+            return sum(1 for i in range(n) for j in range(i + 1, n) if nums[i] > nums[j])
+
+- id: TASK-096
+  slug: ordered-parallel-map
+  title: Ordered Parallel Map
+  category: advanced
+  subcategory: concurrency
+  difficulty: medium
+  description: >-
+    `parallel_map(func, items, workers)` applies func to every item using a pool of
+    `workers` threads and returns results in input order, regardless of completion
+    order. Exceptions raised by func propagate to the caller. workers < 1 raises
+    ValueError. The driver's func sleeps for item-dependent durations so tasks
+    finish out of order.
+  input_spec: "items: list[int]; workers: int"
+  output_spec: "list[int] (squares, in input order)"
+  constraints:
+    - Order of results must match input order.
+    - Errors must not be swallowed.
+  expected_behavior: concurrent.futures.ThreadPoolExecutor.map.
+  known_failure_patterns:
+    - id: completion-order
+      description: Collecting results with as_completed returns them in completion order.
+    - id: swallowed-errors
+      description: Catching exceptions per task and returning None hides failures.
+  invocation:
+    kind: custom
+    entry_point: parallel_map
+    driver_code: |
+      import time
+
+
+      def drive(module, items, workers):
+          def work(x):
+              if x < 0:
+                  raise ValueError(f"negative input {x}")
+              time.sleep(0.02 * ((7 * x) % 5))
+              return x * x
+
+          return module.parallel_map(work, items, workers)
+  limits: {timeout_s: 5.0}
+  examples:
+    - args: [[1, 2, 3], 1]
+      expected: [1, 4, 9]
+  tests:
+    - id: out-of-order-completion
+      args: [[4, 3, 2, 1, 0], 5]
+      expected: [16, 9, 4, 1, 0]
+      tags: [ordering, regression]
+      critical: true
+    - id: error-propagates
+      args: [[1, -1, 2], 3]
+      expect_error: ValueError
+      tags: [invalid]
+      critical: true
+    - id: empty
+      args: [[], 2]
+      expected: []
+      tags: [empty]
+    - id: zero-workers
+      args: [[1], 0]
+      expect_error: ValueError
+      tags: [invalid]
+  reference: |
+    from collections.abc import Callable, Iterable
+    from concurrent.futures import ThreadPoolExecutor
+    from typing import Any
+
+
+    def parallel_map(func: Callable[[Any], Any], items: Iterable[Any], workers: int) -> list[Any]:
+        if workers < 1:
+            raise ValueError("workers must be >= 1")
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            return list(pool.map(func, items))
+  candidates:
+    - key: futures-in-order
+      title: Submit then read futures in order
+      kind: correct
+      rationale: Correct explicit-futures version.
+      expected_outcome: Passes all tests.
+      code: |
+        from concurrent.futures import ThreadPoolExecutor
+
+
+        def parallel_map(func, items, workers):
+            if workers < 1:
+                raise ValueError("workers must be positive")
+            with ThreadPoolExecutor(workers) as ex:
+                futures = [ex.submit(func, item) for item in items]
+                return [f.result() for f in futures]
+    - key: as-completed
+      title: as_completed collection
+      kind: edge_case_bug
+      rationale: Correct with one worker; wrong order with several.
+      expected_outcome: Fails out-of-order-completion.
+      code: |
+        from concurrent.futures import ThreadPoolExecutor, as_completed
+
+
+        def parallel_map(func, items, workers):
+            if workers < 1:
+                raise ValueError("workers must be positive")
+            with ThreadPoolExecutor(workers) as ex:
+                futures = [ex.submit(func, item) for item in items]
+                return [f.result() for f in as_completed(futures)]
+    - key: swallow
+      title: Swallows task errors
+      kind: poor_error_handling
+      rationale: Returns None for failing items.
+      expected_outcome: Fails error-propagates.
+      code: |
+        import threading
+
+
+        def parallel_map(func, items, workers):
+            if workers < 1:
+                raise ValueError("workers must be positive")
+            items = list(items)
+            results = [None] * len(items)
+            lock = threading.Lock()
+            next_index = [0]
+
+            def worker():
+                while True:
+                    with lock:
+                        i = next_index[0]
+                        next_index[0] += 1
+                    if i >= len(items):
+                        return
+                    try:
+                        results[i] = func(items[i])
+                    except Exception:
+                        results[i] = None
+
+            threads = [threading.Thread(target=worker) for _ in range(workers)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join()
+            return results
+
+- id: TASK-097
+  slug: producer-consumer
+  title: Producer/Consumer Pipeline Shutdown
+  category: advanced
+  subcategory: concurrency
+  difficulty: hard
+  description: >-
+    `run_pipeline(items, n_consumers)` starts n_consumers threads that take numbers
+    from a queue.Queue and put their squares on a result queue. The caller puts all
+    items, shuts the consumers down cleanly, waits for them, and returns the squares
+    sorted ascending. n_consumers < 1 raises ValueError.
+  input_spec: "items: list[int]; n_consumers: int"
+  output_spec: "list[int] (sorted squares)"
+  constraints:
+    - Every consumer thread must terminate; the function must return.
+  expected_behavior: Put one sentinel per consumer, then join all threads.
+  known_failure_patterns:
+    - id: single-sentinel
+      description: One sentinel stops one consumer; the others block forever (deadlock).
+    - id: no-join
+      description: Returning before consumers finish can lose results.
+  invocation: {entry_point: run_pipeline}
+  limits: {timeout_s: 3.0}
+  examples:
+    - args: [[3, 1, 2], 1]
+      expected: [1, 4, 9]
+  tests:
+    - id: several-consumers
+      args: [[1, 2, 3, 4, 5, 6], 3]
+      expected: [1, 4, 9, 16, 25, 36]
+      tags: [regression]
+      critical: true
+    - id: no-items
+      args: [[], 2]
+      expected: []
+      tags: [empty]
+      critical: true
+    - id: invalid
+      args: [[1], 0]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{list: {of: {int: [-30, 30]}, len: [0, 25]}}, {int: [1, 4]}]
+      count: 6
+      seed: 97
+  reference: |
+    import queue
+    import threading
+
+    _STOP = object()
+
+
+    def run_pipeline(items: list[int], n_consumers: int) -> list[int]:
+        if n_consumers < 1:
+            raise ValueError("n_consumers must be >= 1")
+        tasks: queue.Queue = queue.Queue()
+        results: queue.Queue = queue.Queue()
+
+        def consume() -> None:
+            while True:
+                item = tasks.get()
+                if item is _STOP:
+                    return
+                results.put(item * item)
+
+        threads = [threading.Thread(target=consume, daemon=True) for _ in range(n_consumers)]
+        for thread in threads:
+            thread.start()
+        for item in items:
+            tasks.put(item)
+        for _ in threads:
+            tasks.put(_STOP)
+        for thread in threads:
+            thread.join()
+        out = []
+        while not results.empty():
+            out.append(results.get())
+        return sorted(out)
+  candidates:
+    - key: lock-list
+      title: Lock-protected result list
+      kind: correct
+      rationale: One sentinel per consumer, results appended under a lock.
+      expected_outcome: Passes all tests.
+      code: |
+        import queue
+        import threading
+
+
+        def run_pipeline(items, n_consumers):
+            if n_consumers < 1:
+                raise ValueError("need at least one consumer")
+            q = queue.Queue()
+            out = []
+            lock = threading.Lock()
+
+            def consumer():
+                for item in iter(q.get, None):
+                    with lock:
+                        out.append(item * item)
+
+            workers = [threading.Thread(target=consumer, daemon=True) for _ in range(n_consumers)]
+            for w in workers:
+                w.start()
+            for item in items:
+                q.put(item)
+            for _ in workers:
+                q.put(None)
+            for w in workers:
+                w.join()
+            return sorted(out)
+    - key: single-sentinel
+      title: One sentinel for all consumers
+      kind: edge_case_bug
+      rationale: Works with one consumer; deadlocks with more.
+      expected_outcome: Times out on several-consumers and no-items.
+      code: |
+        import queue
+        import threading
+
+
+        def run_pipeline(items, n_consumers):
+            if n_consumers < 1:
+                raise ValueError("need at least one consumer")
+            q = queue.Queue()
+            out = []
+            lock = threading.Lock()
+
+            def consumer():
+                while True:
+                    item = q.get()
+                    if item is None:
+                        break
+                    with lock:
+                        out.append(item * item)
+
+            workers = [threading.Thread(target=consumer, daemon=True) for _ in range(n_consumers)]
+            for w in workers:
+                w.start()
+            for item in items:
+                q.put(item)
+            q.put(None)
+            for w in workers:
+                w.join()
+            return sorted(out)
+
+- id: TASK-098
+  slug: precise-sum
+  title: Correctly Rounded Float Sum
+  category: advanced
+  subcategory: numerical
+  difficulty: medium
+  description: >-
+    Return the correctly rounded sum of a list of finite floats (the float nearest
+    to the exact mathematical sum). The empty sum is 0.0.
+  input_spec: "values: list[float]"
+  output_spec: "float (compared exactly)"
+  constraints:
+    - Large values may cancel (1e16 + 1 - 1e16 == 1).
+  expected_behavior: math.fsum (Shewchuk's algorithm) or exact rational arithmetic.
+  known_failure_patterns:
+    - id: naive
+      description: sum() accumulates rounding error.
+    - id: kahan
+      description: Plain Kahan compensation still loses the small term when a larger later term cancels the sum.
+  invocation: {entry_point: precise_sum}
+  examples:
+    - args: [[0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1, 0.1]]
+      expected: 1.0
+  tests:
+    - id: cancellation
+      args: [[1.0e+16, 1.0, -1.0e+16]]
+      expected: 1.0
+      tags: [boundary, regression]
+      critical: true
+    - id: empty
+      args: [[]]
+      expected: 0.0
+      tags: [empty]
+    - id: tiny-and-huge
+      args: [[1.0e+100, 1.0, -1.0e+100, 1.0e-100]]
+      expected: 1.0
+      tags: [boundary]
+  generated:
+    - args: [{list: {of: {float: [-1.0e+12, 1.0e+12]}, len: [0, 20]}}]
+      count: 20
+      seed: 98
+  performance:
+    args: [{list: {of: {float: [-1, 1]}, len: ["$n", "$n"]}}]
+  reference: |
+    import math
+
+
+    def precise_sum(values: list[float]) -> float:
+        return math.fsum(values)
+  candidates:
+    - key: fractions
+      title: Exact rational arithmetic
+      kind: correct
+      rationale: Exact, then a single correct rounding; much slower than fsum.
+      expected_outcome: Passes all tests.
+      code: |
+        from fractions import Fraction
+
+
+        def precise_sum(values):
+            return float(sum((Fraction(v) for v in values), Fraction(0)))
+    - key: naive
+      title: Built-in sum
+      kind: incorrect_assumption
+      rationale: Assumes rounding errors are negligible.
+      expected_outcome: Fails the example and cancellation.
+      code: |
+        def precise_sum(values):
+            total = 0.0
+            for v in values:
+                total += v
+            return total
+    - key: kahan
+      title: Kahan summation
+      kind: edge_case_bug
+      rationale: Compensated, but not correctly rounded under heavy cancellation.
+      expected_outcome: Fails cancellation.
+      code: |
+        def precise_sum(values):
+            total = 0.0
+            comp = 0.0
+            for v in values:
+                y = v - comp
+                t = total + y
+                comp = (t - total) - y
+                total = t
+            return total
+
+- id: TASK-099
+  slug: bisection-root
+  title: Polynomial Root by Bisection
+  category: advanced
+  subcategory: numerical
+  difficulty: medium
+  description: >-
+    `find_root(coeffs, lo, hi, tol=1e-9)` finds a root of the polynomial with
+    coefficients `coeffs` (highest degree first) inside [lo, hi] by bisection,
+    accurate to within tol. If f(lo) or f(hi) is exactly 0 that endpoint is returned.
+    It raises ValueError if lo >= hi or if f(lo) and f(hi) have the same sign.
+  input_spec: "coeffs: list[float]; lo: float; hi: float"
+  output_spec: "float (compared with abs_tol 1e-6)"
+  constraints:
+    - Tests use intervals containing exactly one root.
+  expected_behavior: Horner evaluation, sign check, loop until the interval is narrower than tol.
+  known_failure_patterns:
+    - id: no-sign-check
+      description: Bisecting without a sign change returns a meaningless point.
+    - id: fixed-iterations
+      description: A fixed small iteration count ignores tol.
+    - id: strict-sign
+      description: Rejecting an exact root at an endpoint.
+  invocation: {entry_point: find_root}
+  comparison: {mode: float, rel_tol: 0.0, abs_tol: 1.0e-6}
+  examples:
+    - args: [[1, 0, -2], 0, 2]
+      expected: 1.4142135623730951
+  tests:
+    - id: cubic
+      args: [[1, 0, -1, -2], 1, 2]
+      expected: 1.5213797068045676
+      tags: [basic]
+    - id: wide-interval
+      args: [[1, -1000], -5000, 5000]
+      expected: 1000.0
+      tags: [large]
+      critical: true
+    - id: root-at-endpoint
+      args: [[1, -3], 3, 5]
+      expected: 3.0
+      tags: [boundary]
+      critical: true
+    - id: no-sign-change
+      args: [[1, 0, 1], -1, 1]
+      expect_error: ValueError
+      tags: [invalid]
+      critical: true
+    - id: bad-interval
+      args: [[1, 0], 2, 1]
+      expect_error: ValueError
+      tags: [invalid]
+  reference: |
+    def find_root(coeffs: list[float], lo: float, hi: float, tol: float = 1e-9) -> float:
+        def f(x: float) -> float:
+            result = 0.0
+            for c in coeffs:
+                result = result * x + c
+            return result
+
+        if lo >= hi:
+            raise ValueError("lo must be < hi")
+        f_lo, f_hi = f(lo), f(hi)
+        if f_lo == 0:
+            return float(lo)
+        if f_hi == 0:
+            return float(hi)
+        if (f_lo > 0) == (f_hi > 0):
+            raise ValueError("f(lo) and f(hi) must have opposite signs")
+        while hi - lo > tol:
+            mid = (lo + hi) / 2
+            f_mid = f(mid)
+            if f_mid == 0:
+                return mid
+            if (f_mid > 0) == (f_lo > 0):
+                lo, f_lo = mid, f_mid
+            else:
+                hi = mid
+        return (lo + hi) / 2
+  candidates:
+    - key: iteration-bound
+      title: Iteration count derived from tol
+      kind: correct
+      rationale: Computes the number of halvings needed up front.
+      expected_outcome: Passes all tests.
+      code: |
+        import math
+
+
+        def find_root(coeffs, lo, hi, tol=1e-9):
+            f = lambda x: sum(c * x ** p for p, c in enumerate(reversed(coeffs)))
+            if lo >= hi:
+                raise ValueError("empty interval")
+            a, b = f(lo), f(hi)
+            if a == 0:
+                return float(lo)
+            if b == 0:
+                return float(hi)
+            if a * b > 0:
+                raise ValueError("no sign change")
+            for _ in range(max(1, math.ceil(math.log2((hi - lo) / tol)))):
+                mid = (lo + hi) / 2
+                m = f(mid)
+                if m == 0:
+                    return mid
+                if (m < 0) == (a < 0):
+                    lo, a = mid, m
+                else:
+                    hi = mid
+            return (lo + hi) / 2
+    - key: no-check
+      title: No sign-change validation
+      kind: poor_error_handling
+      rationale: Returns a number for invalid input.
+      expected_outcome: Fails no-sign-change and bad-interval.
+      code: |
+        def find_root(coeffs, lo, hi, tol=1e-9):
+            def f(x):
+                r = 0.0
+                for c in coeffs:
+                    r = r * x + c
+                return r
+            if f(lo) == 0:
+                return float(lo)
+            if f(hi) == 0:
+                return float(hi)
+            for _ in range(200):
+                mid = (lo + hi) / 2
+                if (f(mid) > 0) == (f(lo) > 0):
+                    lo = mid
+                else:
+                    hi = mid
+            return (lo + hi) / 2
+    - key: fixed-20
+      title: Twenty iterations
+      kind: edge_case_bug
+      rationale: Enough for narrow intervals only.
+      expected_outcome: Fails wide-interval.
+      code: |
+        def find_root(coeffs, lo, hi, tol=1e-9):
+            def f(x):
+                r = 0.0
+                for c in coeffs:
+                    r = r * x + c
+                return r
+            if lo >= hi:
+                raise ValueError("empty interval")
+            if f(lo) == 0:
+                return float(lo)
+            if f(hi) == 0:
+                return float(hi)
+            if f(lo) * f(hi) > 0:
+                raise ValueError("no sign change")
+            for _ in range(20):
+                mid = (lo + hi) / 2
+                if (f(mid) > 0) == (f(lo) > 0):
+                    lo = mid
+                else:
+                    hi = mid
+            return (lo + hi) / 2
+    - key: strict-sign
+      title: Requires a strict sign change
+      kind: edge_case_bug
+      rationale: Rejects a root lying exactly on an endpoint.
+      expected_outcome: Fails root-at-endpoint.
+      code: |
+        def find_root(coeffs, lo, hi, tol=1e-9):
+            def f(x):
+                r = 0.0
+                for c in coeffs:
+                    r = r * x + c
+                return r
+            if lo >= hi or f(lo) * f(hi) >= 0:
+                raise ValueError("invalid bracket")
+            while hi - lo > tol:
+                mid = (lo + hi) / 2
+                if (f(mid) > 0) == (f(lo) > 0):
+                    lo = mid
+                else:
+                    hi = mid
+            return (lo + hi) / 2
+
+- id: TASK-100
+  slug: validated-matmul
+  title: Matrix Multiplication with Validation
+  category: advanced
+  subcategory: numerical
+  difficulty: medium
+  description: >-
+    Multiply an m x n matrix by an n x p matrix (lists of rows). Raise ValueError
+    for empty matrices, ragged rows, or mismatched inner dimensions.
+  input_spec: "a: list[list[number]]; b: list[list[number]]"
+  output_spec: "list[list[number]]"
+  constraints:
+    - Non-square shapes must work.
+    - Invalid shapes must raise, never produce a truncated result.
+  expected_behavior: Validate shapes, then the triple loop (or zip(*b)).
+  known_failure_patterns:
+    - id: zip-truncation
+      description: zip silently truncates mismatched dimensions.
+    - id: square-assumption
+      description: Using len(a) for every loop bound.
+  invocation: {entry_point: matmul}
+  examples:
+    - args: [[[1, 2], [3, 4]], [[5, 6], [7, 8]]]
+      expected: [[19, 22], [43, 50]]
+  tests:
+    - id: non-square
+      args: [[[1, 2, 3]], [[1], [2], [3]]]
+      expected: [[14]]
+      tags: [boundary]
+      critical: true
+    - id: wide-result
+      args: [[[1], [2]], [[3, 4, 5]]]
+      expected: [[3, 4, 5], [6, 8, 10]]
+      tags: [boundary]
+      critical: true
+    - id: mismatch
+      args: [[[1, 2]], [[1, 2]]]
+      expect_error: ValueError
+      tags: [invalid]
+      critical: true
+    - id: ragged
+      args: [[[1, 2], [3]], [[1], [2]]]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: empty
+      args: [[], [[1]]]
+      expect_error: ValueError
+      tags: [empty, invalid]
+  performance:
+    named: perf_matrices
+    sizes: [8, 16, 32, 64]
+    note: Size is the matrix dimension; the naive algorithm is O(n^3).
+  reference: |
+    def matmul(a: list[list[float]], b: list[list[float]]) -> list[list[float]]:
+        def shape(m: list[list[float]]) -> tuple[int, int]:
+            if not m or not m[0]:
+                raise ValueError("matrix must be non-empty")
+            width = len(m[0])
+            if any(len(row) != width for row in m):
+                raise ValueError("ragged matrix")
+            return len(m), width
+
+        rows_a, cols_a = shape(a)
+        rows_b, cols_b = shape(b)
+        if cols_a != rows_b:
+            raise ValueError(f"cannot multiply {rows_a}x{cols_a} by {rows_b}x{cols_b}")
+        return [[sum(a[i][k] * b[k][j] for k in range(cols_a)) for j in range(cols_b)] for i in range(rows_a)]
+  candidates:
+    - key: zip-columns
+      title: zip(*b) with validation
+      kind: correct
+      rationale: Validates first, then uses column tuples.
+      expected_outcome: Passes all tests.
+      code: |
+        def matmul(a, b):
+            for m in (a, b):
+                if not m or not m[0] or len({len(r) for r in m}) != 1:
+                    raise ValueError("bad matrix")
+            if len(a[0]) != len(b):
+                raise ValueError("dimension mismatch")
+            cols = list(zip(*b))
+            return [[sum(x * y for x, y in zip(row, col)) for col in cols] for row in a]
+    - key: no-validation
+      title: zip without validation
+      kind: poor_error_handling
+      rationale: zip truncates, so invalid shapes give silently wrong output.
+      expected_outcome: Fails mismatch and ragged.
+      code: |
+        def matmul(a, b):
+            if not a or not b:
+                raise ValueError("empty")
+            return [[sum(x * y for x, y in zip(row, col)) for col in zip(*b)] for row in a]
+    - key: square
+      title: Assumes square matrices
+      kind: incorrect_assumption
+      rationale: Uses len(a) for all dimensions.
+      expected_outcome: Fails non-square and wide-result.
+      code: |
+        def matmul(a, b):
+            n = len(a)
+            if n == 0 or len(b) != n or any(len(r) != n for r in a + b):
+                raise ValueError("matrices must be n x n")
+            return [[sum(a[i][k] * b[k][j] for k in range(n)) for j in range(n)] for i in range(n)]

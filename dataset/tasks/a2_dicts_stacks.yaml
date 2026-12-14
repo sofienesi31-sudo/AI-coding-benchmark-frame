@@ -1,0 +1,1373 @@
+# Category A - Data structures: dictionaries, sets, stacks, queues. Synthetic material.
+
+- id: TASK-009
+  slug: group-anagrams
+  title: Group Anagrams
+  category: data_structures
+  subcategory: dictionaries
+  difficulty: medium
+  description: >-
+    Group the words that are anagrams of each other. Return a list of groups; the
+    order of groups and of words inside a group does not matter, but every input
+    word (including repeated words) must appear exactly once.
+  input_spec: "words: list[str]"
+  output_spec: "list[list[str]]"
+  constraints:
+    - Repeated words are kept, not de-duplicated.
+    - Anagrams require equal character counts, not just equal character sets.
+  expected_behavior: Key a dict by the sorted characters (or a count tuple) of each word.
+  known_failure_patterns:
+    - id: set-key
+      description: Using frozenset(word) as key merges "aab" and "abb".
+    - id: dedupe
+      description: Converting the input to a set drops repeated words.
+  invocation: {entry_point: group_anagrams}
+  comparison: {mode: unordered_nested}
+  examples:
+    - args: [["eat", "tea", "tan", "ate", "nat", "bat"]]
+      expected: [["eat", "tea", "ate"], ["tan", "nat"], ["bat"]]
+  tests:
+    - id: empty-word
+      args: [[""]]
+      expected: [[""]]
+      tags: [empty]
+    - id: no-words
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: multiplicity
+      args: [["aab", "abb", "bab"]]
+      expected: [["aab"], ["abb", "bab"]]
+      tags: [duplicates]
+      critical: true
+    - id: repeated-words
+      args: [["ab", "ba", "ab"]]
+      expected: [["ab", "ba", "ab"]]
+      tags: [duplicates]
+    - id: unicode
+      args: [["été", "tée", "eté"]]
+      expected: [["été"], ["tée", "eté"]]
+      tags: [unicode]
+  generated:
+    - args: [{list: {of: {str: {alphabet: "abc", len: [0, 3]}}, len: [0, 10]}}]
+      count: 25
+      seed: 9
+  performance:
+    args: [{list: {of: {str: {alphabet: "abcde", len: [3, 6]}}, len: ["$n", "$n"]}}]
+  reference: |
+    def group_anagrams(words: list[str]) -> list[list[str]]:
+        groups: dict[str, list[str]] = {}
+        for word in words:
+            groups.setdefault("".join(sorted(word)), []).append(word)
+        return list(groups.values())
+  candidates:
+    - key: count-key
+      title: Character-count tuple as key
+      kind: correct
+      rationale: Correct alternative keyed by character counts.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import Counter, defaultdict
+
+
+        def group_anagrams(words):
+            groups = defaultdict(list)
+            for w in words:
+                groups[tuple(sorted(Counter(w).items()))].append(w)
+            return list(groups.values())
+    - key: frozenset-key
+      title: Frozenset of characters as key
+      kind: edge_case_bug
+      rationale: Ignores multiplicity; passes the public example.
+      expected_outcome: Fails the multiplicity test.
+      code: |
+        def group_anagrams(words):
+            groups = {}
+            for w in words:
+                groups.setdefault(frozenset(w), []).append(w)
+            return list(groups.values())
+    - key: dedupe-first
+      title: De-duplicates the input
+      kind: incorrect_assumption
+      rationale: Assumes words are unique.
+      expected_outcome: Fails repeated-words and generated cases with repeats.
+      code: |
+        def group_anagrams(words):
+            groups = {}
+            for w in dict.fromkeys(words):
+                groups.setdefault("".join(sorted(w)), []).append(w)
+            return list(groups.values())
+
+- id: TASK-010
+  slug: top-k-frequent-words
+  title: Top-K Frequent Words
+  category: data_structures
+  subcategory: dictionaries
+  difficulty: medium
+  description: >-
+    Return the `k` most frequent words, ordered by frequency (highest first); words
+    with equal frequency are ordered alphabetically. If fewer than `k` distinct
+    words exist, return all of them.
+  input_spec: "words: list[str]; k: int >= 0"
+  output_spec: "list[str]"
+  constraints:
+    - Ties are broken by ascending string order.
+    - k may exceed the number of distinct words.
+  expected_behavior: Count with a dict, then sort by (-count, word).
+  known_failure_patterns:
+    - id: insertion-tie-break
+      description: Counter.most_common breaks ties by first occurrence, not alphabetically.
+    - id: quadratic-count
+      description: Calling list.count for every word is O(n^2).
+  invocation: {entry_point: top_k_frequent}
+  examples:
+    - args: [["i", "love", "leetcode", "i", "love", "coding"], 2]
+      expected: ["i", "love"]
+  tests:
+    - id: tie-break
+      args: [["b", "a", "c"], 2]
+      expected: ["a", "b"]
+      tags: [ordering]
+      critical: true
+    - id: k-too-large
+      args: [["a", "a"], 5]
+      expected: ["a"]
+      tags: [boundary]
+    - id: k-zero
+      args: [["a", "b"], 0]
+      expected: []
+      tags: [boundary]
+    - id: unicode
+      args: [["été", "ete", "été"], 1]
+      expected: ["été"]
+      tags: [unicode]
+    - id: frequency-then-alpha
+      args: [["the", "day", "is", "sunny", "the", "the", "the", "sunny", "is", "is"], 4]
+      expected: ["the", "is", "sunny", "day"]
+      tags: [ordering]
+  generated:
+    - args: [{list: {of: {str: {alphabet: "abc", len: [1, 2]}}, len: [0, 20]}}, {int: [0, 5]}]
+      count: 25
+      seed: 10
+  performance:
+    args: [{list: {of: {str: {alphabet: "abc", len: [1, 3]}}, len: ["$n", "$n"]}}, {const: 5}]
+  reference: |
+    from collections import Counter
+
+
+    def top_k_frequent(words: list[str], k: int) -> list[str]:
+        counts = Counter(words)
+        return sorted(counts, key=lambda w: (-counts[w], w))[:k]
+  candidates:
+    - key: heap
+      title: heapq.nsmallest on (-count, word)
+      kind: correct
+      rationale: Correct heap-based alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        import heapq
+        from collections import Counter
+
+
+        def top_k_frequent(words, k):
+            counts = Counter(words)
+            return [w for _, w in heapq.nsmallest(k, ((-c, w) for w, c in counts.items()))]
+    - key: most-common
+      title: Counter.most_common
+      kind: edge_case_bug
+      rationale: Looks idiomatic but uses first-occurrence order for ties.
+      expected_outcome: Fails tie-break.
+      code: |
+        from collections import Counter
+
+
+        def top_k_frequent(words, k):
+            return [w for w, _ in Counter(words).most_common(k)]
+    - key: list-count
+      title: list.count per word
+      kind: inefficient
+      rationale: Correct output with quadratic counting.
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def top_k_frequent(words, k):
+            counts = {w: words.count(w) for w in words}
+            return sorted(counts, key=lambda w: (-counts[w], w))[:k]
+
+- id: TASK-011
+  slug: first-unique-character
+  title: First Unique Character
+  category: data_structures
+  subcategory: dictionaries
+  difficulty: easy
+  description: >-
+    Return the index of the first character in `s` that occurs exactly once, or -1
+    if there is none.
+  input_spec: "s: str"
+  output_spec: "int"
+  constraints:
+    - Return -1 for the empty string.
+  expected_behavior: Two passes with a frequency dict, O(n).
+  known_failure_patterns:
+    - id: lookahead-only
+      description: Checking only later positions (s.find(c, i + 1)) misses earlier occurrences.
+    - id: count-per-char
+      description: s.count inside the loop is O(n^2).
+  invocation: {entry_point: first_unique_index}
+  examples:
+    - args: ["leetcode"]
+      expected: 0
+    - args: ["loveleetcode"]
+      expected: 2
+  tests:
+    - id: none-unique
+      args: ["aabb"]
+      expected: -1
+      tags: [duplicates]
+    - id: empty
+      args: [""]
+      expected: -1
+      tags: [empty]
+    - id: lookahead-trap
+      args: ["aab"]
+      expected: 2
+      tags: [regression]
+      critical: true
+    - id: unicode
+      args: ["ééa"]
+      expected: 2
+      tags: [unicode]
+    - id: middle
+      args: ["abcabd"]
+      expected: 2
+      tags: [basic]
+  generated:
+    - strategy: hypothesis
+      args: [{str: {alphabet: "abc", len: [0, 10]}}]
+      count: 30
+      tags: [property]
+  performance:
+    args: [{str: {alphabet: "lower", len: ["$n", "$n"]}}]
+  reference: |
+    from collections import Counter
+
+
+    def first_unique_index(s: str) -> int:
+        counts = Counter(s)
+        for i, ch in enumerate(s):
+            if counts[ch] == 1:
+                return i
+        return -1
+  candidates:
+    - key: dict-two-pass
+      title: Two passes with a dict
+      kind: correct
+      rationale: Straightforward correct solution.
+      expected_outcome: Passes all tests.
+      code: |
+        def first_unique_index(s):
+            freq = {}
+            for ch in s:
+                freq[ch] = freq.get(ch, 0) + 1
+            for i, ch in enumerate(s):
+                if freq[ch] == 1:
+                    return i
+            return -1
+    - key: lookahead
+      title: Looks only to the right
+      kind: edge_case_bug
+      rationale: Passes both public examples but ignores earlier occurrences.
+      expected_outcome: Fails lookahead-trap.
+      code: |
+        def first_unique_index(s):
+            for i, ch in enumerate(s):
+                if s.find(ch, i + 1) == -1:
+                    return i
+            return -1
+    - key: str-count
+      title: s.count in the loop
+      kind: inefficient
+      rationale: Correct but O(n^2) on inputs without unique characters.
+      expected_outcome: Passes all tests; slow on long inputs.
+      code: |
+        def first_unique_index(s):
+            for i, ch in enumerate(s):
+                if s.count(ch) == 1:
+                    return i
+            return -1
+
+- id: TASK-012
+  slug: nearby-duplicate
+  title: Contains Nearby Duplicate
+  category: data_structures
+  subcategory: sets
+  difficulty: easy
+  description: >-
+    Return True if there are two different indices i and j with nums[i] == nums[j]
+    and abs(i - j) <= k.
+  input_spec: "nums: list[int]; k: int >= 0"
+  output_spec: "bool"
+  constraints:
+    - The distance bound is inclusive.
+  expected_behavior: Track the last index of each value (or a sliding set of size k).
+  known_failure_patterns:
+    - id: strict-bound
+      description: Using < k instead of <= k.
+    - id: ignores-distance
+      description: Checking for any duplicate regardless of distance.
+  invocation: {entry_point: contains_nearby_duplicate}
+  examples:
+    - args: [[1, 2, 3, 1], 3]
+      expected: true
+    - args: [[1, 2, 3, 1, 2, 3], 2]
+      expected: false
+  tests:
+    - id: adjacent
+      args: [[1, 0, 1, 1], 1]
+      expected: true
+      tags: [duplicates]
+    - id: exact-distance
+      args: [[5, 6, 5], 2]
+      expected: true
+      tags: [boundary]
+      critical: true
+    - id: k-zero
+      args: [[1, 1], 0]
+      expected: false
+      tags: [boundary]
+    - id: empty
+      args: [[], 0]
+      expected: false
+      tags: [empty]
+    - id: far-duplicate
+      args: [[7, 1, 2, 3, 7], 3]
+      expected: false
+      tags: [regression]
+      critical: true
+  generated:
+    - args: [{list: {of: {int: [0, 6]}, len: [0, 15]}}, {int: [0, 5]}]
+      count: 30
+      seed: 12
+  performance:
+    args: [{list: {of: {int: [0, "$n*10"]}, len: ["$n", "$n"]}}, {const: 100}]
+  reference: |
+    def contains_nearby_duplicate(nums: list[int], k: int) -> bool:
+        last: dict[int, int] = {}
+        for i, value in enumerate(nums):
+            if value in last and i - last[value] <= k:
+                return True
+            last[value] = i
+        return False
+  candidates:
+    - key: sliding-set
+      title: Sliding window set
+      kind: correct
+      rationale: Correct O(n) set window.
+      expected_outcome: Passes all tests.
+      code: |
+        def contains_nearby_duplicate(nums, k):
+            window = set()
+            for i, x in enumerate(nums):
+                if x in window:
+                    return True
+                window.add(x)
+                if len(window) > k:
+                    window.discard(nums[i - k])
+            return False
+    - key: strict-bound
+      title: Strict distance comparison
+      kind: edge_case_bug
+      rationale: Off-by-one on the inclusive bound.
+      expected_outcome: Fails exact-distance.
+      code: |
+        def contains_nearby_duplicate(nums, k):
+            last = {}
+            for i, x in enumerate(nums):
+                if x in last and i - last[x] < k:
+                    return True
+                last[x] = i
+            return False
+    - key: any-duplicate
+      title: Any duplicate
+      kind: incorrect_assumption
+      rationale: Solves "contains duplicate" instead of the bounded variant.
+      expected_outcome: Fails the second example and far-duplicate.
+      code: |
+        def contains_nearby_duplicate(nums, k):
+            return len(set(nums)) < len(nums)
+
+- id: TASK-013
+  slug: longest-consecutive-sequence
+  title: Longest Consecutive Sequence
+  category: data_structures
+  subcategory: sets
+  difficulty: medium
+  description: >-
+    Return the length of the longest run of consecutive integers that can be formed
+    from the values in `nums` (order in the list does not matter; duplicates count once).
+  input_spec: "nums: list[int], 0 <= len <= 10^5"
+  output_spec: "int"
+  constraints:
+    - Duplicates do not break a run.
+    - Values may be negative.
+  expected_behavior: Use a set and only start counting at run beginnings, O(n).
+  known_failure_patterns:
+    - id: duplicate-breaks-run
+      description: After sorting, treating a repeated value as a break.
+    - id: list-membership
+      description: Using `x + 1 in nums` on a list makes it O(n^2).
+  invocation: {entry_point: longest_consecutive}
+  examples:
+    - args: [[100, 4, 200, 1, 3, 2]]
+      expected: 4
+  tests:
+    - id: empty
+      args: [[]]
+      expected: 0
+      tags: [empty]
+    - id: duplicates
+      args: [[1, 2, 0, 1]]
+      expected: 3
+      tags: [duplicates]
+      critical: true
+    - id: negatives
+      args: [[0, -1, -2, 5]]
+      expected: 3
+      tags: [negative]
+    - id: single
+      args: [[7]]
+      expected: 1
+      tags: [single]
+  generated:
+    - args: [{list: {of: {int: [-10, 10]}, len: [0, 20]}}]
+      count: 25
+      seed: 13
+  performance:
+    args: [{list: {of: {int: ["-$n", "$n"]}, len: ["$n", "$n"]}}]
+  reference: |
+    def longest_consecutive(nums: list[int]) -> int:
+        values = set(nums)
+        best = 0
+        for x in values:
+            if x - 1 not in values:
+                length = 1
+                while x + length in values:
+                    length += 1
+                best = max(best, length)
+        return best
+  candidates:
+    - key: sort-dedupe
+      title: Sort unique values
+      kind: correct
+      rationale: Correct O(n log n) alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        def longest_consecutive(nums):
+            vals = sorted(set(nums))
+            best = run = 0
+            for i, v in enumerate(vals):
+                run = run + 1 if i and v == vals[i - 1] + 1 else 1
+                best = max(best, run)
+            return best
+    - key: sort-with-dupes
+      title: Sort without de-duplication
+      kind: edge_case_bug
+      rationale: Duplicates reset the run counter.
+      expected_outcome: Fails duplicates.
+      code: |
+        def longest_consecutive(nums):
+            if not nums:
+                return 0
+            nums = sorted(nums)
+            best = run = 1
+            for i in range(1, len(nums)):
+                if nums[i] == nums[i - 1] + 1:
+                    run += 1
+                else:
+                    run = 1
+                best = max(best, run)
+            return best
+    - key: list-membership
+      title: Membership tests on the list
+      kind: inefficient
+      rationale: Correct but uses O(n) list membership inside the loop.
+      expected_outcome: Passes all tests; quadratic or worse growth.
+      code: |
+        def longest_consecutive(nums):
+            best = 0
+            for x in nums:
+                if x - 1 not in nums:
+                    y = x
+                    while y + 1 in nums:
+                        y += 1
+                    best = max(best, y - x + 1)
+            return best
+
+- id: TASK-014
+  slug: ordered-intersection
+  title: Ordered Intersection
+  category: data_structures
+  subcategory: sets
+  difficulty: easy
+  description: >-
+    Return the values of `a` that also occur in `b`, without duplicates, in the order
+    of their first appearance in `a`.
+  input_spec: "a: list; b: list (hashable elements)"
+  output_spec: "list"
+  constraints:
+    - Order follows the first occurrence in a.
+    - Each value appears at most once in the output.
+  expected_behavior: Build set(b) once, scan a with a 'seen' set; O(len(a) + len(b)).
+  known_failure_patterns:
+    - id: set-order
+      description: set(a) & set(b) loses the required order.
+    - id: list-membership
+      description: "`x in b` on a list is O(len(b)) per element."
+  invocation: {entry_point: ordered_intersection}
+  examples:
+    - args: [[4, 9, 5], [9, 4, 9, 8, 4]]
+      expected: [4, 9]
+  tests:
+    - id: duplicates
+      args: [[1, 2, 2, 1], [2, 2]]
+      expected: [2]
+      tags: [duplicates]
+    - id: empty
+      args: [[], [1]]
+      expected: []
+      tags: [empty]
+    - id: order-preserved
+      args: [[3, 1, 2], [2, 1, 3]]
+      expected: [3, 1, 2]
+      tags: [ordering]
+      critical: true
+    - id: strings
+      args: [["b", "a"], ["a", "b", "c"]]
+      expected: ["b", "a"]
+      tags: [ordering]
+  generated:
+    - args: [{list: {of: {int: [0, 8]}, len: [0, 12]}}, {list: {of: {int: [0, 8]}, len: [0, 12]}}]
+      count: 25
+      seed: 14
+  performance:
+    args: [{list: {of: {int: [0, "$n"]}, len: ["$n", "$n"]}}, {list: {of: {int: [0, "$n"]}, len: ["$n", "$n"]}}]
+  reference: |
+    def ordered_intersection(a: list, b: list) -> list:
+        in_b = set(b)
+        seen: set = set()
+        out = []
+        for x in a:
+            if x in in_b and x not in seen:
+                seen.add(x)
+                out.append(x)
+        return out
+  candidates:
+    - key: dict-fromkeys
+      title: dict.fromkeys filter
+      kind: correct
+      rationale: Compact correct version relying on dict insertion order.
+      expected_outcome: Passes all tests.
+      code: |
+        def ordered_intersection(a, b):
+            lookup = set(b)
+            return [x for x in dict.fromkeys(a) if x in lookup]
+    - key: set-and
+      title: Set intersection
+      kind: incorrect_assumption
+      rationale: Ignores the ordering requirement.
+      expected_outcome: Fails order-preserved.
+      code: |
+        def ordered_intersection(a, b):
+            return list(set(a) & set(b))
+    - key: list-membership
+      title: List membership checks
+      kind: inefficient
+      rationale: Correct, but quadratic membership tests.
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def ordered_intersection(a, b):
+            out = []
+            for x in a:
+                if x in b and x not in out:
+                    out.append(x)
+            return out
+
+- id: TASK-015
+  slug: valid-brackets
+  title: Valid Brackets
+  category: data_structures
+  subcategory: stacks
+  difficulty: easy
+  description: >-
+    Given a string of the characters ()[]{}, return True if every bracket is closed
+    by the same type in the correct order.
+  input_spec: "s: str containing only ()[]{}"
+  output_spec: "bool"
+  constraints:
+    - The empty string is valid.
+  expected_behavior: Stack of expected closers; O(n).
+  known_failure_patterns:
+    - id: counting
+      description: Counting opens and closes per type ignores nesting order.
+    - id: pop-empty
+      description: Popping an empty stack on an unmatched closer raises IndexError.
+  invocation: {entry_point: is_valid}
+  examples:
+    - args: ["()[]{}"]
+      expected: true
+    - args: ["(]"]
+      expected: false
+  tests:
+    - id: interleaved
+      args: ["([)]"]
+      expected: false
+      tags: [regression]
+      critical: true
+    - id: nested
+      args: ["{[]}"]
+      expected: true
+      tags: [nested]
+    - id: empty
+      args: [""]
+      expected: true
+      tags: [empty]
+    - id: unclosed
+      args: ["(("]
+      expected: false
+      tags: [boundary]
+    - id: closer-first
+      args: ["))(("]
+      expected: false
+      tags: [boundary]
+      critical: true
+  generated:
+    - strategy: hypothesis
+      args: [{str: {alphabet: "brackets", len: [0, 10]}}]
+      count: 30
+      tags: [property]
+    - args: [{str: {alphabet: "parens", len: [0, 12]}}]
+      count: 20
+      seed: 15
+  reference: |
+    def is_valid(s: str) -> bool:
+        pairs = {")": "(", "]": "[", "}": "{"}
+        stack: list[str] = []
+        for ch in s:
+            if ch in pairs:
+                if not stack or stack.pop() != pairs[ch]:
+                    return False
+            else:
+                stack.append(ch)
+        return not stack
+  candidates:
+    - key: closer-stack
+      title: Stack of expected closers
+      kind: correct
+      rationale: Correct alternative formulation.
+      expected_outcome: Passes all tests.
+      code: |
+        def is_valid(s):
+            expect = []
+            closers = {"(": ")", "[": "]", "{": "}"}
+            for ch in s:
+                if ch in closers:
+                    expect.append(closers[ch])
+                elif not expect or expect.pop() != ch:
+                    return False
+            return len(expect) == 0
+    - key: counting
+      title: Per-type counters
+      kind: incorrect_assumption
+      rationale: Treats balance per bracket type as sufficient.
+      expected_outcome: Fails interleaved and closer-first.
+      code: |
+        def is_valid(s):
+            return all(s.count(o) == s.count(c) for o, c in ("()", "[]", "{}"))
+    - key: unguarded-pop
+      title: Pops without checking for an empty stack
+      kind: poor_error_handling
+      rationale: Crashes with IndexError instead of returning False.
+      expected_outcome: Raises IndexError on closer-first.
+      code: |
+        def is_valid(s):
+            stack = []
+            match = {")": "(", "]": "[", "}": "{"}
+            for ch in s:
+                if ch in "([{":
+                    stack.append(ch)
+                elif stack.pop() != match[ch]:
+                    return False
+            return not stack
+
+- id: TASK-016
+  slug: evaluate-rpn
+  title: Evaluate Reverse Polish Notation
+  category: data_structures
+  subcategory: stacks
+  difficulty: medium
+  description: >-
+    Evaluate an arithmetic expression in Reverse Polish Notation. Tokens are integers
+    or one of + - * /. Division truncates toward zero. Raise ValueError for a malformed
+    expression (missing operands or leftover values); division by zero raises
+    ZeroDivisionError.
+  input_spec: "tokens: list[str]"
+  output_spec: "int"
+  constraints:
+    - Integer division truncates toward zero (-7 / 2 == -3).
+    - Malformed input raises ValueError.
+  expected_behavior: Stack evaluation with explicit validation.
+  known_failure_patterns:
+    - id: floor-division
+      description: Using // rounds toward negative infinity.
+    - id: no-validation
+      description: Missing operands surface as IndexError instead of ValueError.
+  invocation: {entry_point: eval_rpn}
+  examples:
+    - args: [["2", "1", "+", "3", "*"]]
+      expected: 9
+    - args: [["4", "13", "5", "/", "+"]]
+      expected: 6
+  tests:
+    - id: negative-division
+      args: [["-7", "2", "/"]]
+      expected: -3
+      tags: [negative]
+      critical: true
+    - id: long
+      args: [["10", "6", "9", "3", "+", "-11", "*", "/", "*", "17", "+", "5", "+"]]
+      expected: 22
+      tags: [basic]
+    - id: single
+      args: [["3"]]
+      expected: 3
+      tags: [single]
+    - id: missing-operand
+      args: [["1", "+"]]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: leftover
+      args: [["1", "2"]]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: divide-by-zero
+      args: [["1", "0", "/"]]
+      expect_error: ZeroDivisionError
+      tags: [invalid]
+  reference: |
+    def eval_rpn(tokens: list[str]) -> int:
+        stack: list[int] = []
+        for tok in tokens:
+            if tok in {"+", "-", "*", "/"}:
+                if len(stack) < 2:
+                    raise ValueError("operator without two operands")
+                b, a = stack.pop(), stack.pop()
+                if tok == "+":
+                    stack.append(a + b)
+                elif tok == "-":
+                    stack.append(a - b)
+                elif tok == "*":
+                    stack.append(a * b)
+                else:
+                    if b == 0:
+                        raise ZeroDivisionError("division by zero")
+                    q = abs(a) // abs(b)
+                    stack.append(q if (a >= 0) == (b >= 0) else -q)
+            else:
+                stack.append(int(tok))
+        if len(stack) != 1:
+            raise ValueError("malformed expression")
+        return stack[0]
+  candidates:
+    - key: int-truncation
+      title: int(a / b) truncation with validation
+      kind: correct
+      rationale: Correct for the operand sizes in this task (float division is exact below 2**53).
+      expected_outcome: Passes all tests.
+      code: |
+        import operator
+
+        OPS = {"+": operator.add, "-": operator.sub, "*": operator.mul}
+
+
+        def eval_rpn(tokens):
+            st = []
+            for t in tokens:
+                if t in OPS or t == "/":
+                    if len(st) < 2:
+                        raise ValueError("missing operand")
+                    b = st.pop()
+                    a = st.pop()
+                    st.append(int(a / b) if t == "/" else OPS[t](a, b))
+                else:
+                    st.append(int(t))
+            if len(st) != 1:
+                raise ValueError("malformed")
+            return st[0]
+    - key: floor-division
+      title: Floor division
+      kind: edge_case_bug
+      rationale: Python's // differs from truncation for negative quotients.
+      expected_outcome: Fails negative-division.
+      code: |
+        def eval_rpn(tokens):
+            st = []
+            for t in tokens:
+                if t in "+-*/" and len(t) == 1:
+                    if len(st) < 2:
+                        raise ValueError("missing operand")
+                    b, a = st.pop(), st.pop()
+                    st.append({"+": a + b, "-": a - b, "*": a * b, "/": a // b if b else None}[t])
+                    if st[-1] is None:
+                        raise ZeroDivisionError
+                else:
+                    st.append(int(t))
+            if len(st) != 1:
+                raise ValueError("malformed")
+            return st[0]
+    - key: no-validation
+      title: No input validation
+      kind: poor_error_handling
+      rationale: Correct arithmetic, but malformed input leaks IndexError or returns a value.
+      expected_outcome: Fails missing-operand (IndexError) and leftover (returns 2).
+      code: |
+        def eval_rpn(tokens):
+            stack = []
+            for t in tokens:
+                if t == "+":
+                    stack.append(stack.pop() + stack.pop())
+                elif t == "-":
+                    b, a = stack.pop(), stack.pop()
+                    stack.append(a - b)
+                elif t == "*":
+                    stack.append(stack.pop() * stack.pop())
+                elif t == "/":
+                    b, a = stack.pop(), stack.pop()
+                    stack.append(int(a / b))
+                else:
+                    stack.append(int(t))
+            return stack[-1]
+
+- id: TASK-017
+  slug: daily-temperatures
+  title: Days Until Warmer Temperature
+  category: data_structures
+  subcategory: stacks
+  difficulty: medium
+  description: >-
+    For each day, return how many days you have to wait for a strictly warmer
+    temperature, or 0 if no warmer day follows.
+  input_spec: "temps: list[int], 0 <= len <= 10^5"
+  output_spec: "list[int] of the same length"
+  constraints:
+    - Equal temperatures are not warmer.
+  expected_behavior: Monotonic stack of indices, O(n).
+  known_failure_patterns:
+    - id: non-strict
+      description: Treating an equal temperature as warmer.
+    - id: quadratic-scan
+      description: Scanning forward for every day is O(n^2) on decreasing input.
+  invocation: {entry_point: daily_temperatures}
+  examples:
+    - args: [[73, 74, 75, 71, 69, 72, 76, 73]]
+      expected: [1, 1, 4, 2, 1, 1, 0, 0]
+  tests:
+    - id: increasing
+      args: [[30, 40, 50, 60]]
+      expected: [1, 1, 1, 0]
+      tags: [ordering]
+    - id: equal
+      args: [[50, 50, 50]]
+      expected: [0, 0, 0]
+      tags: [duplicates]
+      critical: true
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: plateau-then-rise
+      args: [[70, 70, 71]]
+      expected: [2, 1, 0]
+      tags: [duplicates]
+  generated:
+    - args: [{list: {of: {int: [30, 40]}, len: [0, 20]}}]
+      count: 25
+      seed: 17
+  performance:
+    args: [{list: {of: {int: [-100000, 100000]}, len: ["$n", "$n"], sorted: desc}}]
+    note: Strictly non-increasing temperatures, the worst case for forward scanning.
+  reference: |
+    def daily_temperatures(temps: list[int]) -> list[int]:
+        answer = [0] * len(temps)
+        stack: list[int] = []
+        for i, t in enumerate(temps):
+            while stack and temps[stack[-1]] < t:
+                j = stack.pop()
+                answer[j] = i - j
+            stack.append(i)
+        return answer
+  candidates:
+    - key: reverse-stack
+      title: Monotonic stack from the right
+      kind: correct
+      rationale: Correct right-to-left variant.
+      expected_outcome: Passes all tests.
+      code: |
+        def daily_temperatures(temps):
+            res = [0] * len(temps)
+            stack = []
+            for i in range(len(temps) - 1, -1, -1):
+                while stack and temps[stack[-1]] <= temps[i]:
+                    stack.pop()
+                res[i] = stack[-1] - i if stack else 0
+                stack.append(i)
+            return res
+    - key: non-strict
+      title: Equal counts as warmer
+      kind: edge_case_bug
+      rationale: Wrong comparison operator in the stack condition.
+      expected_outcome: Fails equal and plateau tests.
+      code: |
+        def daily_temperatures(temps):
+            res = [0] * len(temps)
+            stack = []
+            for i, t in enumerate(temps):
+                while stack and temps[stack[-1]] <= t:
+                    j = stack.pop()
+                    res[j] = i - j
+                stack.append(i)
+            return res
+    - key: forward-scan
+      title: Forward scan per day
+      kind: inefficient
+      rationale: Correct but quadratic on decreasing input.
+      expected_outcome: Passes all tests; quadratic growth on the performance workload.
+      code: |
+        def daily_temperatures(temps):
+            out = []
+            for i, t in enumerate(temps):
+                wait = 0
+                for j in range(i + 1, len(temps)):
+                    if temps[j] > t:
+                        wait = j - i
+                        break
+                out.append(wait)
+            return out
+
+- id: TASK-018
+  slug: sliding-window-maximum
+  title: Sliding Window Maximum
+  category: data_structures
+  subcategory: queues
+  difficulty: hard
+  description: >-
+    Return the maximum of every contiguous window of size `k`. If k exceeds the
+    length, return an empty list. Raise ValueError if k < 1.
+  input_spec: "nums: list[int]; k: int"
+  output_spec: "list[int] of length max(0, len(nums) - k + 1)"
+  constraints:
+    - k < 1 is invalid.
+  expected_behavior: Monotonic deque of indices, O(n).
+  known_failure_patterns:
+    - id: missing-last-window
+      description: range(len(nums) - k) skips the final window.
+    - id: slice-max
+      description: max() over each slice is O(n * k).
+  invocation: {entry_point: max_sliding_window}
+  examples:
+    - args: [[1, 3, -1, -3, 5, 3, 6, 7], 3]
+      expected: [3, 3, 5, 5, 6, 7]
+  tests:
+    - id: k-one
+      args: [[9, 8, 7], 1]
+      expected: [9, 8, 7]
+      tags: [boundary]
+    - id: k-equals-n
+      args: [[4, 2], 2]
+      expected: [4]
+      tags: [boundary]
+      critical: true
+    - id: k-too-large
+      args: [[1, 2], 3]
+      expected: []
+      tags: [boundary]
+    - id: k-zero
+      args: [[1, 2], 0]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: max-leaves-window
+      args: [[1, 3, 1, 2, 0, 5], 3]
+      expected: [3, 3, 2, 5]
+      tags: [regression]
+  generated:
+    - args: [{list: {of: {int: [-20, 20]}, len: [1, 20]}}, {int: [1, 5]}]
+      count: 25
+      seed: 18
+  performance:
+    args: [{list: {of: {int: [-1000, 1000]}, len: ["$n", "$n"]}}, {int: ["$n/10", "$n/10"]}]
+  reference: |
+    from collections import deque
+
+
+    def max_sliding_window(nums: list[int], k: int) -> list[int]:
+        if k < 1:
+            raise ValueError("k must be >= 1")
+        window: deque[int] = deque()
+        out: list[int] = []
+        for i, x in enumerate(nums):
+            while window and nums[window[-1]] <= x:
+                window.pop()
+            window.append(i)
+            if window[0] <= i - k:
+                window.popleft()
+            if i >= k - 1:
+                out.append(nums[window[0]])
+        return out
+  candidates:
+    - key: deque
+      title: Monotonic deque
+      kind: correct
+      rationale: Expected linear solution.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import deque
+
+
+        def max_sliding_window(nums, k):
+            if k <= 0:
+                raise ValueError("k must be positive")
+            dq, res = deque(), []
+            for i, x in enumerate(nums):
+                if dq and dq[0] == i - k:
+                    dq.popleft()
+                while dq and nums[dq[-1]] < x:
+                    dq.pop()
+                dq.append(i)
+                if i + 1 >= k:
+                    res.append(nums[dq[0]])
+            return res
+    - key: slice-max
+      title: max() over each slice
+      kind: inefficient
+      rationale: Correct O(n * k) approach.
+      expected_outcome: Passes all tests; slow for large k.
+      code: |
+        def max_sliding_window(nums, k):
+            if k < 1:
+                raise ValueError("k must be >= 1")
+            return [max(nums[i:i + k]) for i in range(len(nums) - k + 1)]
+    - key: missing-last
+      title: Loop bound skips the last window
+      kind: edge_case_bug
+      rationale: Off-by-one in the loop range.
+      expected_outcome: Fails the example and k-equals-n.
+      code: |
+        def max_sliding_window(nums, k):
+            if k < 1:
+                raise ValueError("k must be >= 1")
+            return [max(nums[i:i + k]) for i in range(len(nums) - k)]
+
+- id: TASK-019
+  slug: queue-from-two-stacks
+  title: Queue Using Two Stacks
+  category: data_structures
+  subcategory: queues
+  difficulty: easy
+  description: >-
+    Implement class `MyQueue` with `push(x)`, `pop()` (remove and return the front),
+    `peek()` (return the front), `empty()` and `size()`. `pop` and `peek` on an empty
+    queue raise IndexError. Tests are sequences of operations; each operation's
+    return value (or raised exception type) is recorded.
+  input_spec: "args: [constructor_args, [[method, [args...]], ...]]"
+  output_spec: "list of return values; exceptions recorded as {__error__: name}"
+  constraints:
+    - FIFO order.
+    - Amortised O(1) per operation.
+  expected_behavior: Two stacks; move items to the output stack only when it is empty.
+  known_failure_patterns:
+    - id: lifo
+      description: Returning the most recently pushed item.
+    - id: silent-empty
+      description: Returning None instead of raising on an empty queue.
+    - id: pop-front
+      description: list.pop(0) is O(n) per pop.
+  invocation: {kind: class_ops, entry_point: MyQueue}
+  examples:
+    - args: [[], [["push", [1]], ["push", [2]], ["peek", []], ["pop", []], ["empty", []]]]
+      expected: [null, null, 1, 1, false]
+  tests:
+    - id: fifo-interleaved
+      args: [[], [["push", [1]], ["push", [2]], ["pop", []], ["push", [3]], ["pop", []], ["pop", []], ["empty", []]]]
+      expected: [null, null, 1, null, 2, 3, true]
+      tags: [ordering]
+      critical: true
+    - id: empty-pop
+      args: [[], [["pop", []]]]
+      expected: [{__error__: IndexError}]
+      tags: [empty, invalid]
+    - id: empty-peek
+      args: [[], [["push", [5]], ["pop", []], ["peek", []], ["size", []]]]
+      expected: [null, 5, {__error__: IndexError}, 0]
+      tags: [empty, stateful]
+    - id: size
+      args: [[], [["push", ["a"]], ["push", ["b"]], ["size", []], ["pop", []], ["size", []]]]
+      expected: [null, null, 2, "a", 1]
+      tags: [stateful]
+  performance:
+    named: perf_queue_ops
+    sizes: [100, 1000, 10000, 100000]
+  reference: |
+    class MyQueue:
+        def __init__(self) -> None:
+            self._in: list = []
+            self._out: list = []
+
+        def push(self, x) -> None:
+            self._in.append(x)
+
+        def _shift(self) -> None:
+            if not self._out:
+                while self._in:
+                    self._out.append(self._in.pop())
+
+        def pop(self):
+            self._shift()
+            if not self._out:
+                raise IndexError("pop from empty queue")
+            return self._out.pop()
+
+        def peek(self):
+            self._shift()
+            if not self._out:
+                raise IndexError("peek from empty queue")
+            return self._out[-1]
+
+        def empty(self) -> bool:
+            return not self._in and not self._out
+
+        def size(self) -> int:
+            return len(self._in) + len(self._out)
+  candidates:
+    - key: deque
+      title: collections.deque wrapper
+      kind: correct
+      rationale: Correct and simple; does not use two stacks but meets the contract.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import deque
+
+
+        class MyQueue:
+            def __init__(self):
+                self.items = deque()
+
+            def push(self, x):
+                self.items.append(x)
+
+            def pop(self):
+                if not self.items:
+                    raise IndexError("empty")
+                return self.items.popleft()
+
+            def peek(self):
+                if not self.items:
+                    raise IndexError("empty")
+                return self.items[0]
+
+            def empty(self):
+                return not self.items
+
+            def size(self):
+                return len(self.items)
+    - key: lifo
+      title: Behaves like a stack
+      kind: incorrect_assumption
+      rationale: Pops from the wrong end.
+      expected_outcome: Fails fifo-interleaved and the example.
+      code: |
+        class MyQueue:
+            def __init__(self):
+                self.data = []
+
+            def push(self, x):
+                self.data.append(x)
+
+            def pop(self):
+                return self.data.pop()
+
+            def peek(self):
+                return self.data[-1]
+
+            def empty(self):
+                return len(self.data) == 0
+
+            def size(self):
+                return len(self.data)
+    - key: silent-none
+      title: Returns None on empty queue
+      kind: poor_error_handling
+      rationale: Hides misuse by returning None.
+      expected_outcome: Fails empty-pop and empty-peek.
+      code: |
+        class MyQueue:
+            def __init__(self):
+                self.data = []
+
+            def push(self, x):
+                self.data.append(x)
+
+            def pop(self):
+                return self.data.pop(0) if self.data else None
+
+            def peek(self):
+                return self.data[0] if self.data else None
+
+            def empty(self):
+                return not self.data
+
+            def size(self):
+                return len(self.data)
+    - key: pop-zero
+      title: list.pop(0)
+      kind: inefficient
+      rationale: Correct semantics with O(n) pops.
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        class MyQueue:
+            def __init__(self):
+                self.data = []
+
+            def push(self, x):
+                self.data.append(x)
+
+            def pop(self):
+                if not self.data:
+                    raise IndexError("empty queue")
+                return self.data.pop(0)
+
+            def peek(self):
+                if not self.data:
+                    raise IndexError("empty queue")
+                return self.data[0]
+
+            def empty(self):
+                return not self.data
+
+            def size(self):
+                return len(self.data)
+
+- id: TASK-020
+  slug: moving-average
+  title: Moving Average of a Stream
+  category: data_structures
+  subcategory: queues
+  difficulty: easy
+  description: >-
+    Implement `MovingAverage(size)` whose `next(value)` returns the average of the
+    last `size` values seen (or of all values while fewer than `size` have arrived).
+    `size < 1` raises ValueError.
+  input_spec: "args: [[size], [[\"next\", [value]], ...]]"
+  output_spec: "list[float]"
+  constraints:
+    - Results are compared with a relative tolerance of 1e-9.
+  expected_behavior: Bounded deque plus running sum, O(1) per call.
+  known_failure_patterns:
+    - id: divide-by-size
+      description: Dividing by size before the window is full.
+    - id: stale-sum
+      description: Forgetting to subtract the evicted value from the running sum.
+  invocation: {kind: class_ops, entry_point: MovingAverage}
+  comparison: {mode: float, rel_tol: 1.0e-9, abs_tol: 1.0e-9}
+  examples:
+    - args: [[3], [["next", [1]], ["next", [10]], ["next", [3]], ["next", [5]]]]
+      expected: [1.0, 5.5, 4.666666666666667, 6.0]
+  tests:
+    - id: window-one
+      args: [[1], [["next", [4]], ["next", [-2]]]]
+      expected: [4.0, -2.0]
+      tags: [boundary]
+    - id: eviction
+      args: [[2], [["next", [1]], ["next", [2]], ["next", [3]], ["next", [4]]]]
+      expected: [1.0, 1.5, 2.5, 3.5]
+      tags: [stateful]
+      critical: true
+    - id: invalid-size
+      args: [[0], []]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: floats
+      args: [[3], [["next", [0.1]], ["next", [0.2]], ["next", [0.3]]]]
+      expected: [0.1, 0.15000000000000002, 0.20000000000000004]
+      tags: [precision]
+  reference: |
+    from collections import deque
+
+
+    class MovingAverage:
+        def __init__(self, size: int) -> None:
+            if size < 1:
+                raise ValueError("size must be >= 1")
+            self._window: deque[float] = deque()
+            self._size = size
+            self._total = 0.0
+
+        def next(self, value: float) -> float:
+            self._window.append(value)
+            self._total += value
+            if len(self._window) > self._size:
+                self._total -= self._window.popleft()
+            return self._total / len(self._window)
+  candidates:
+    - key: deque-maxlen
+      title: deque(maxlen) with sum()
+      kind: correct
+      rationale: Correct, O(size) per call instead of O(1).
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import deque
+
+
+        class MovingAverage:
+            def __init__(self, size):
+                if size < 1:
+                    raise ValueError("size must be positive")
+                self.window = deque(maxlen=size)
+
+            def next(self, value):
+                self.window.append(value)
+                return sum(self.window) / len(self.window)
+    - key: divide-by-size
+      title: Always divides by size
+      kind: edge_case_bug
+      rationale: Wrong while the window is still filling.
+      expected_outcome: Fails the example and eviction.
+      code: |
+        class MovingAverage:
+            def __init__(self, size):
+                if size < 1:
+                    raise ValueError("bad size")
+                self.size = size
+                self.values = []
+
+            def next(self, value):
+                self.values.append(value)
+                self.values = self.values[-self.size:]
+                return sum(self.values) / self.size
+    - key: stale-sum
+      title: Running sum never decreases
+      kind: edge_case_bug
+      rationale: Evicts from the window but not from the sum.
+      expected_outcome: Fails eviction and the example.
+      code: |
+        from collections import deque
+
+
+        class MovingAverage:
+            def __init__(self, size):
+                if size < 1:
+                    raise ValueError("bad size")
+                self.q = deque(maxlen=size)
+                self.total = 0
+
+            def next(self, value):
+                self.q.append(value)
+                self.total += value
+                return self.total / len(self.q)

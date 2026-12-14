@@ -1,0 +1,1173 @@
+# Category A - Data structures: linked lists, trees, graphs. Synthetic material.
+# Linked-list and tree inputs are given as Python lists (level order for trees, with
+# null for missing children) and converted by the harness into aicb_support.ListNode /
+# aicb_support.TreeNode instances. Results are converted back the same way.
+
+- id: TASK-021
+  slug: reverse-linked-list
+  title: Reverse a Linked List
+  category: data_structures
+  subcategory: linked_lists
+  difficulty: easy
+  description: >-
+    Reverse a singly linked list and return the new head. Lists can be long
+    (thousands of nodes), so the solution must not depend on recursion depth.
+  input_spec: "head: ListNode | None (from aicb_support)"
+  output_spec: "ListNode | None: head of the reversed list"
+  constraints:
+    - Up to 10^5 nodes.
+    - Python's default recursion limit (1000) applies.
+  expected_behavior: Iterative pointer reversal, O(n) time, O(1) space.
+  known_failure_patterns:
+    - id: recursion-depth
+      description: Recursive reversal raises RecursionError on long lists.
+    - id: returns-old-head
+      description: Returning the original head yields a one-element list.
+  invocation: {entry_point: reverse_list, arg_adapters: [linked_list], result_adapter: linked_list}
+  examples:
+    - args: [[1, 2, 3, 4, 5]]
+      expected: [5, 4, 3, 2, 1]
+  tests:
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: single
+      args: [[1]]
+      expected: [1]
+      tags: [single]
+    - id: two
+      args: [[1, 2]]
+      expected: [2, 1]
+      tags: [boundary]
+      critical: true
+  generated:
+    - args: [{list: {of: {int: [-9, 9]}, len: [0, 15]}}]
+      count: 15
+      seed: 21
+    - args: [{list: {of: {int: [0, 100]}, len: [3000, 3000]}}]
+      count: 1
+      seed: 22
+      tags: [large]
+      description: 3000 nodes, deeper than the default recursion limit.
+  performance:
+    args: [{list: {of: {int: [0, 1000]}, len: ["$n", "$n"]}}]
+  reference: |
+    from aicb_support import ListNode
+
+
+    def reverse_list(head: ListNode | None) -> ListNode | None:
+        prev = None
+        node = head
+        while node is not None:
+            node.next, prev, node = prev, node, node.next
+        return prev
+  candidates:
+    - key: iterative
+      title: Iterative three-pointer reversal
+      kind: correct
+      rationale: Standard O(1)-space solution.
+      expected_outcome: Passes all tests.
+      code: |
+        def reverse_list(head):
+            prev = None
+            cur = head
+            while cur:
+                nxt = cur.next
+                cur.next = prev
+                prev = cur
+                cur = nxt
+            return prev
+    - key: recursive
+      title: Recursive reversal
+      kind: edge_case_bug
+      rationale: Elegant, frequently generated, but limited by recursion depth.
+      expected_outcome: Passes small tests; RecursionError on the 3000-node test.
+      code: |
+        def reverse_list(head):
+            if head is None or head.next is None:
+                return head
+            new_head = reverse_list(head.next)
+            head.next.next = head
+            head.next = None
+            return new_head
+    - key: returns-head
+      title: Returns the original head
+      kind: edge_case_bug
+      rationale: Reverses links but returns the wrong node.
+      expected_outcome: Fails every test with more than one node.
+      code: |
+        def reverse_list(head):
+            prev, cur = None, head
+            while cur:
+                cur.next, prev, cur = prev, cur, cur.next
+            return head
+
+- id: TASK-022
+  slug: merge-sorted-linked-lists
+  title: Merge Two Sorted Linked Lists
+  category: data_structures
+  subcategory: linked_lists
+  difficulty: easy
+  description: Merge two sorted linked lists into one sorted list and return its head.
+  input_spec: "a: ListNode | None; b: ListNode | None (both sorted ascending)"
+  output_spec: "ListNode | None"
+  constraints:
+    - Either list may be empty.
+    - Duplicate values are kept.
+  expected_behavior: Iterative merge with a dummy head; attach the remainder at the end.
+  known_failure_patterns:
+    - id: drops-remainder
+      description: Stopping when one list is exhausted loses the other's tail.
+  invocation: {entry_point: merge_lists, arg_adapters: [linked_list, linked_list], result_adapter: linked_list}
+  examples:
+    - args: [[1, 2, 4], [1, 3, 4]]
+      expected: [1, 1, 2, 3, 4, 4]
+  tests:
+    - id: both-empty
+      args: [[], []]
+      expected: []
+      tags: [empty]
+    - id: one-empty
+      args: [[], [0]]
+      expected: [0]
+      tags: [empty]
+    - id: remainder
+      args: [[5], [1, 2, 3]]
+      expected: [1, 2, 3, 5]
+      tags: [boundary]
+      critical: true
+    - id: negatives
+      args: [[-3, -1], [-2, 0, 9]]
+      expected: [-3, -2, -1, 0, 9]
+      tags: [negative]
+  generated:
+    - args: [{list: {of: {int: [-20, 20]}, len: [0, 10], sorted: true}}, {list: {of: {int: [-20, 20]}, len: [0, 10], sorted: true}}]
+      count: 25
+      seed: 22
+  performance:
+    args: [{list: {of: {int: [0, "$n"]}, len: ["$n/2", "$n/2"], sorted: true}}, {list: {of: {int: [0, "$n"]}, len: ["$n/2", "$n/2"], sorted: true}}]
+  reference: |
+    from aicb_support import ListNode
+
+
+    def merge_lists(a: ListNode | None, b: ListNode | None) -> ListNode | None:
+        dummy = tail = ListNode(0)
+        while a is not None and b is not None:
+            if a.val <= b.val:
+                tail.next, a = a, a.next
+            else:
+                tail.next, b = b, b.next
+            tail = tail.next
+        tail.next = a if a is not None else b
+        return dummy.next
+  candidates:
+    - key: dummy-head
+      title: Dummy head merge
+      kind: correct
+      rationale: Standard iterative merge.
+      expected_outcome: Passes all tests.
+      code: |
+        from aicb_support import ListNode
+
+
+        def merge_lists(a, b):
+            head = cur = ListNode()
+            while a and b:
+                if b.val < a.val:
+                    a, b = b, a
+                cur.next = a
+                cur = a
+                a = a.next
+            cur.next = a or b
+            return head.next
+    - key: drops-remainder
+      title: Forgets the remainder
+      kind: edge_case_bug
+      rationale: Loop ends without attaching the leftover nodes.
+      expected_outcome: Fails remainder, one-empty and most generated cases.
+      code: |
+        from aicb_support import ListNode
+
+
+        def merge_lists(a, b):
+            head = cur = ListNode()
+            while a and b:
+                if a.val <= b.val:
+                    cur.next, a = a, a.next
+                else:
+                    cur.next, b = b, b.next
+                cur = cur.next
+            return head.next
+    - key: collect-and-sort
+      title: Copy to a Python list and sort
+      kind: maintainability
+      rationale: Correct, but ignores the sorted inputs and rebuilds every node; reviewers should flag the design.
+      expected_outcome: Passes all tests; O(n log n) and allocates new nodes.
+      code: |
+        from aicb_support import ListNode
+
+
+        def merge_lists(a, b):
+            vals = []
+            for node in (a, b):
+                while node:
+                    vals.append(node.val)
+                    node = node.next
+            vals.sort()
+            head = None
+            for v in reversed(vals):
+                head = ListNode(v, head)
+            return head
+
+- id: TASK-023
+  slug: remove-nth-from-end
+  title: Remove N-th Node From End
+  category: data_structures
+  subcategory: linked_lists
+  difficulty: medium
+  description: >-
+    Remove the n-th node from the end of the list (n = 1 is the last node) and
+    return the head. Raise ValueError if n is not between 1 and the list length.
+  input_spec: "head: ListNode | None; n: int"
+  output_spec: "ListNode | None"
+  constraints:
+    - n may equal the length (the head is removed).
+    - Invalid n raises ValueError.
+  expected_behavior: Two pointers n apart, starting from a dummy node.
+  known_failure_patterns:
+    - id: no-dummy
+      description: Without a dummy node, removing the head crashes or removes the wrong node.
+    - id: invalid-n
+      description: n larger than the length leaks AttributeError.
+  invocation: {entry_point: remove_nth_from_end, arg_adapters: [linked_list], result_adapter: linked_list}
+  examples:
+    - args: [[1, 2, 3, 4, 5], 2]
+      expected: [1, 2, 3, 5]
+  tests:
+    - id: only-node
+      args: [[1], 1]
+      expected: []
+      tags: [single]
+      critical: true
+    - id: last
+      args: [[1, 2], 1]
+      expected: [1]
+      tags: [boundary]
+    - id: head
+      args: [[1, 2], 2]
+      expected: [2]
+      tags: [boundary]
+      critical: true
+    - id: n-too-large
+      args: [[1, 2], 3]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: n-zero
+      args: [[1, 2], 0]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{list: {of: {int: [0, 9]}, len: [5, 10]}}, {int: [1, 5]}]
+      count: 20
+      seed: 23
+  reference: |
+    from aicb_support import ListNode
+
+
+    def remove_nth_from_end(head: ListNode | None, n: int) -> ListNode | None:
+        length = 0
+        node = head
+        while node is not None:
+            length += 1
+            node = node.next
+        if not 1 <= n <= length:
+            raise ValueError("n out of range")
+        dummy = ListNode(0, head)
+        prev = dummy
+        for _ in range(length - n):
+            prev = prev.next
+        prev.next = prev.next.next
+        return dummy.next
+  candidates:
+    - key: two-pointer-dummy
+      title: Two pointers with dummy node
+      kind: correct
+      rationale: One-pass solution with validation.
+      expected_outcome: Passes all tests.
+      code: |
+        from aicb_support import ListNode
+
+
+        def remove_nth_from_end(head, n):
+            if n < 1:
+                raise ValueError("n must be >= 1")
+            dummy = ListNode(0, head)
+            fast = slow = dummy
+            for _ in range(n):
+                fast = fast.next
+                if fast is None:
+                    raise ValueError("n exceeds list length")
+            while fast.next:
+                fast, slow = fast.next, slow.next
+            slow.next = slow.next.next
+            return dummy.next
+    - key: no-dummy
+      title: Two pointers without a dummy
+      kind: edge_case_bug
+      rationale: Fails exactly when the head must be removed.
+      expected_outcome: Fails only-node and head (AttributeError).
+      code: |
+        def remove_nth_from_end(head, n):
+            if n < 1:
+                raise ValueError("n must be >= 1")
+            fast = slow = head
+            for _ in range(n):
+                fast = fast.next
+            while fast.next:
+                fast = fast.next
+                slow = slow.next
+            slow.next = slow.next.next
+            return head
+    - key: no-validation
+      title: Correct removal without validation
+      kind: poor_error_handling
+      rationale: Invalid n leaks AttributeError instead of ValueError.
+      expected_outcome: Fails n-too-large and n-zero.
+      code: |
+        from aicb_support import ListNode
+
+
+        def remove_nth_from_end(head, n):
+            dummy = ListNode(0, head)
+            fast = slow = dummy
+            for _ in range(n):
+                fast = fast.next
+            while fast.next:
+                fast, slow = fast.next, slow.next
+            slow.next = slow.next.next
+            return dummy.next
+
+- id: TASK-024
+  slug: binary-tree-max-depth
+  title: Maximum Depth of a Binary Tree
+  category: data_structures
+  subcategory: trees
+  difficulty: easy
+  description: >-
+    Return the number of nodes on the longest root-to-leaf path. Trees can be very
+    deep (degenerate, list-like trees of thousands of nodes).
+  input_spec: "root: TreeNode | None"
+  output_spec: "int"
+  constraints:
+    - Depth can exceed the default recursion limit.
+  expected_behavior: Iterative BFS or DFS with an explicit stack.
+  known_failure_patterns:
+    - id: recursion-depth
+      description: Recursive DFS raises RecursionError on degenerate trees.
+    - id: counts-edges
+      description: Returning the number of edges (depth - 1).
+  invocation: {entry_point: max_depth, arg_adapters: [tree]}
+  examples:
+    - args: [[3, 9, 20, null, null, 15, 7]]
+      expected: 3
+  tests:
+    - id: empty
+      args: [[]]
+      expected: 0
+      tags: [empty]
+    - id: single
+      args: [[1]]
+      expected: 1
+      tags: [single]
+      critical: true
+    - id: right-only
+      args: [[1, null, 2]]
+      expected: 2
+      tags: [boundary]
+  generated:
+    - named: random_tree_level_order
+      params: {n: 12}
+      count: 15
+      seed: 24
+    - named: skewed_tree
+      params: {n: 1500}
+      count: 1
+      tags: [large]
+      description: Degenerate tree of depth 1500.
+  performance:
+    named: perf_bst
+  reference: |
+    from collections import deque
+
+    from aicb_support import TreeNode
+
+
+    def max_depth(root: TreeNode | None) -> int:
+        if root is None:
+            return 0
+        depth = 0
+        level = deque([root])
+        while level:
+            depth += 1
+            for _ in range(len(level)):
+                node = level.popleft()
+                if node.left:
+                    level.append(node.left)
+                if node.right:
+                    level.append(node.right)
+        return depth
+  candidates:
+    - key: explicit-stack
+      title: DFS with an explicit stack
+      kind: correct
+      rationale: Iterative depth-first alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        def max_depth(root):
+            best = 0
+            stack = [(root, 1)] if root else []
+            while stack:
+                node, d = stack.pop()
+                best = max(best, d)
+                for child in (node.left, node.right):
+                    if child:
+                        stack.append((child, d + 1))
+            return best
+    - key: recursive
+      title: Recursive one-liner
+      kind: edge_case_bug
+      rationale: Textbook answer that fails on degenerate trees in Python.
+      expected_outcome: Passes small tests; RecursionError on the depth-1500 tree.
+      code: |
+        def max_depth(root):
+            if not root:
+                return 0
+            return 1 + max(max_depth(root.left), max_depth(root.right))
+    - key: counts-edges
+      title: Counts edges
+      kind: edge_case_bug
+      rationale: Off-by-one in the definition of depth.
+      expected_outcome: Fails the example and single.
+      code: |
+        def max_depth(root):
+            if root is None:
+                return 0
+            depth = -1
+            level = [root]
+            while level:
+                depth += 1
+                level = [c for n in level for c in (n.left, n.right) if c]
+            return depth
+
+- id: TASK-025
+  slug: validate-bst
+  title: Validate a Binary Search Tree
+  category: data_structures
+  subcategory: trees
+  difficulty: medium
+  description: >-
+    Return True if the tree is a valid BST: every value in a node's left subtree is
+    strictly smaller and every value in its right subtree strictly larger.
+  input_spec: "root: TreeNode | None"
+  output_spec: "bool"
+  constraints:
+    - Duplicate values make the tree invalid.
+    - The empty tree is valid.
+  expected_behavior: Propagate (low, high) bounds, or check that an in-order traversal is strictly increasing.
+  known_failure_patterns:
+    - id: local-check
+      description: Comparing each node only with its direct children.
+    - id: non-strict
+      description: Allowing equal values.
+  invocation: {entry_point: is_valid_bst, arg_adapters: [tree]}
+  examples:
+    - args: [[2, 1, 3]]
+      expected: true
+    - args: [[5, 1, 4, null, null, 3, 6]]
+      expected: false
+  tests:
+    - id: deep-violation
+      description: 3 is in the right subtree of 5 but smaller than 5.
+      args: [[5, 4, 6, null, null, 3, 7]]
+      expected: false
+      tags: [regression]
+      critical: true
+    - id: empty
+      args: [[]]
+      expected: true
+      tags: [empty]
+    - id: duplicate
+      args: [[1, 1]]
+      expected: false
+      tags: [duplicates]
+    - id: single
+      args: [[2147483647]]
+      expected: true
+      tags: [single, boundary]
+  generated:
+    - named: bst_level_order
+      params: {n: 12}
+      count: 10
+      seed: 25
+    - named: random_tree_level_order
+      params: {n: 6, lo: 0, hi: 10}
+      count: 15
+      seed: 26
+  performance:
+    named: perf_bst
+  reference: |
+    from aicb_support import TreeNode
+
+
+    def is_valid_bst(root: TreeNode | None) -> bool:
+        stack: list[tuple[TreeNode | None, float, float]] = [(root, float("-inf"), float("inf"))]
+        while stack:
+            node, low, high = stack.pop()
+            if node is None:
+                continue
+            if not low < node.val < high:
+                return False
+            stack.append((node.left, low, node.val))
+            stack.append((node.right, node.val, high))
+        return True
+  candidates:
+    - key: inorder
+      title: Iterative in-order traversal
+      kind: correct
+      rationale: Correct alternative based on in-order monotonicity.
+      expected_outcome: Passes all tests.
+      code: |
+        def is_valid_bst(root):
+            stack, prev, node = [], None, root
+            while stack or node:
+                while node:
+                    stack.append(node)
+                    node = node.left
+                node = stack.pop()
+                if prev is not None and node.val <= prev:
+                    return False
+                prev = node.val
+                node = node.right
+            return True
+    - key: local-check
+      title: Checks direct children only
+      kind: incorrect_assumption
+      rationale: The most common wrong mental model of the BST property.
+      expected_outcome: Fails deep-violation.
+      code: |
+        def is_valid_bst(root):
+            stack = [root] if root else []
+            while stack:
+                n = stack.pop()
+                if n.left:
+                    if n.left.val >= n.val:
+                        return False
+                    stack.append(n.left)
+                if n.right:
+                    if n.right.val <= n.val:
+                        return False
+                    stack.append(n.right)
+            return True
+    - key: non-strict
+      title: Allows equal values
+      kind: edge_case_bug
+      rationale: Uses <= bounds.
+      expected_outcome: Fails duplicate.
+      code: |
+        def is_valid_bst(root):
+            stack = [(root, float("-inf"), float("inf"))]
+            while stack:
+                node, lo, hi = stack.pop()
+                if node is None:
+                    continue
+                if not lo <= node.val <= hi:
+                    return False
+                stack.extend([(node.left, lo, node.val), (node.right, node.val, hi)])
+            return True
+
+- id: TASK-026
+  slug: level-order-traversal
+  title: Binary Tree Level Order Traversal
+  category: data_structures
+  subcategory: trees
+  difficulty: medium
+  description: Return the node values level by level, left to right, as a list of lists.
+  input_spec: "root: TreeNode | None"
+  output_spec: "list[list[int]]"
+  constraints:
+    - Within a level, values appear left to right.
+  expected_behavior: BFS with a queue, processing one level at a time.
+  known_failure_patterns:
+    - id: flat-output
+      description: Returning a flat list without level grouping.
+    - id: lifo-order
+      description: Using a stack reverses the order within levels.
+  invocation: {entry_point: level_order, arg_adapters: [tree]}
+  examples:
+    - args: [[3, 9, 20, null, null, 15, 7]]
+      expected: [[3], [9, 20], [15, 7]]
+  tests:
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: single
+      args: [[1]]
+      expected: [[1]]
+      tags: [single]
+    - id: left-chain
+      args: [[1, 2, null, 3, null, 4]]
+      expected: [[1], [2], [3], [4]]
+      tags: [boundary]
+    - id: full
+      args: [[1, 2, 3, 4, 5, 6, 7]]
+      expected: [[1], [2, 3], [4, 5, 6, 7]]
+      tags: [ordering]
+      critical: true
+  generated:
+    - named: random_tree_level_order
+      params: {n: 10}
+      count: 20
+      seed: 27
+  performance:
+    named: perf_bst
+  reference: |
+    from collections import deque
+
+    from aicb_support import TreeNode
+
+
+    def level_order(root: TreeNode | None) -> list[list[int]]:
+        if root is None:
+            return []
+        out: list[list[int]] = []
+        queue = deque([root])
+        while queue:
+            level = []
+            for _ in range(len(queue)):
+                node = queue.popleft()
+                level.append(node.val)
+                if node.left:
+                    queue.append(node.left)
+                if node.right:
+                    queue.append(node.right)
+            out.append(level)
+        return out
+  candidates:
+    - key: dfs-depth-index
+      title: Iterative DFS with depth index
+      kind: correct
+      rationale: Correct DFS alternative that pushes right before left.
+      expected_outcome: Passes all tests.
+      code: |
+        def level_order(root):
+            out = []
+            stack = [(root, 0)] if root else []
+            while stack:
+                node, d = stack.pop()
+                if d == len(out):
+                    out.append([])
+                out[d].append(node.val)
+                if node.right:
+                    stack.append((node.right, d + 1))
+                if node.left:
+                    stack.append((node.left, d + 1))
+            return out
+    - key: stack-order
+      title: Stack instead of queue
+      kind: edge_case_bug
+      rationale: LIFO processing reverses sibling order.
+      expected_outcome: Fails the example and full.
+      code: |
+        def level_order(root):
+            if not root:
+                return []
+            res, level = [], [root]
+            while level:
+                res.append([n.val for n in level])
+                nxt = []
+                while level:
+                    n = level.pop()
+                    nxt.extend(c for c in (n.left, n.right) if c)
+                level = nxt
+            return res
+    - key: flat
+      title: Flat BFS output
+      kind: incorrect_assumption
+      rationale: Misreads the required output shape.
+      expected_outcome: Fails every non-empty test.
+      code: |
+        from collections import deque
+
+
+        def level_order(root):
+            out, q = [], deque([root] if root else [])
+            while q:
+                n = q.popleft()
+                out.append(n.val)
+                q.extend(c for c in (n.left, n.right) if c)
+            return out
+
+- id: TASK-027
+  slug: bst-lowest-common-ancestor
+  title: Lowest Common Ancestor in a BST
+  category: data_structures
+  subcategory: trees
+  difficulty: medium
+  description: >-
+    Given a BST and two values p and q present in it, return the value of their
+    lowest common ancestor. A node can be an ancestor of itself. p may be larger than q.
+  input_spec: "root: TreeNode; p: int; q: int"
+  output_spec: "int"
+  constraints:
+    - Both values exist in the tree.
+    - p and q are given in any order.
+  expected_behavior: Walk from the root using the BST ordering, O(height).
+  known_failure_patterns:
+    - id: assumes-ordered
+      description: Assuming p < q.
+  invocation: {entry_point: lca_value, arg_adapters: [tree]}
+  examples:
+    - args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 2, 8]
+      expected: 6
+  tests:
+    - id: ancestor-is-node
+      args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 2, 4]
+      expected: 2
+      tags: [boundary]
+      critical: true
+    - id: deep
+      args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 3, 5]
+      expected: 4
+      tags: [basic]
+    - id: reversed-order
+      args: [[6, 2, 8, 0, 4, 7, 9, null, null, 3, 5], 8, 2]
+      expected: 6
+      tags: [ordering]
+      critical: true
+    - id: same-node
+      args: [[2, 1], 1, 1]
+      expected: 1
+      tags: [boundary]
+  reference: |
+    from aicb_support import TreeNode
+
+
+    def lca_value(root: TreeNode, p: int, q: int) -> int:
+        lo, hi = min(p, q), max(p, q)
+        node = root
+        while node is not None:
+            if hi < node.val:
+                node = node.left
+            elif lo > node.val:
+                node = node.right
+            else:
+                return node.val
+        raise ValueError("values not found")
+  candidates:
+    - key: sign-test
+      title: Product-of-differences test
+      kind: correct
+      rationale: Correct alternative using (p - v) * (q - v) > 0.
+      expected_outcome: Passes all tests.
+      code: |
+        def lca_value(root, p, q):
+            node = root
+            while (p - node.val) * (q - node.val) > 0:
+                node = node.left if p < node.val else node.right
+            return node.val
+    - key: assumes-ordered
+      title: Assumes p < q
+      kind: incorrect_assumption
+      rationale: Correct only when arguments arrive in ascending order.
+      expected_outcome: Fails reversed-order.
+      code: |
+        def lca_value(root, p, q):
+            node = root
+            while node:
+                if q < node.val:
+                    node = node.left
+                elif p > node.val:
+                    node = node.right
+                else:
+                    return node.val
+            return None
+
+- id: TASK-028
+  slug: number-of-islands
+  title: Number of Islands
+  category: data_structures
+  subcategory: graphs
+  difficulty: medium
+  description: >-
+    Count islands in a grid of "1" (land) and "0" (water). Land cells connect
+    horizontally and vertically only (not diagonally).
+  input_spec: "grid: list[list[str]]"
+  output_spec: "int"
+  constraints:
+    - The grid may be empty.
+    - Diagonal neighbours are not connected.
+  expected_behavior: BFS/DFS with an explicit structure, or union-find.
+  known_failure_patterns:
+    - id: diagonal
+      description: Treating 8 neighbours as connected.
+    - id: recursion-depth
+      description: Recursive flood fill can exceed the recursion limit on large islands.
+  invocation: {entry_point: num_islands}
+  examples:
+    - args: [[["1", "1", "0", "0", "0"], ["1", "1", "0", "0", "0"], ["0", "0", "1", "0", "0"], ["0", "0", "0", "1", "1"]]]
+      expected: 3
+  tests:
+    - id: empty
+      args: [[]]
+      expected: 0
+      tags: [empty]
+    - id: single-land
+      args: [[["1"]]]
+      expected: 1
+      tags: [single]
+    - id: diagonal
+      args: [[["1", "0"], ["0", "1"]]]
+      expected: 2
+      tags: [regression]
+      critical: true
+    - id: all-water
+      args: [[["0", "0"], ["0", "0"]]]
+      expected: 0
+      tags: [boundary]
+  generated:
+    - named: grid
+      params: {rows: 6, cols: 7}
+      count: 20
+      seed: 28
+  performance:
+    named: perf_grid
+  reference: |
+    from collections import deque
+
+
+    def num_islands(grid: list[list[str]]) -> int:
+        rows = len(grid)
+        cols = len(grid[0]) if rows else 0
+        seen = [[False] * cols for _ in range(rows)]
+        count = 0
+        for r in range(rows):
+            for c in range(cols):
+                if grid[r][c] != "1" or seen[r][c]:
+                    continue
+                count += 1
+                seen[r][c] = True
+                queue = deque([(r, c)])
+                while queue:
+                    y, x = queue.popleft()
+                    for ny, nx in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                        if 0 <= ny < rows and 0 <= nx < cols and grid[ny][nx] == "1" and not seen[ny][nx]:
+                            seen[ny][nx] = True
+                            queue.append((ny, nx))
+        return count
+  candidates:
+    - key: union-find
+      title: Union-find
+      kind: correct
+      rationale: Correct disjoint-set formulation.
+      expected_outcome: Passes all tests.
+      code: |
+        def num_islands(grid):
+            parent = {}
+
+            def find(x):
+                while parent[x] != x:
+                    parent[x] = parent[parent[x]]
+                    x = parent[x]
+                return x
+
+            for r, row in enumerate(grid):
+                for c, v in enumerate(row):
+                    if v == "1":
+                        parent[(r, c)] = (r, c)
+            for (r, c) in list(parent):
+                for nb in ((r + 1, c), (r, c + 1)):
+                    if nb in parent:
+                        parent[find(nb)] = find((r, c))
+            return len({find(p) for p in parent})
+    - key: eight-neighbours
+      title: Diagonal connectivity
+      kind: incorrect_assumption
+      rationale: Uses 8-connectivity, contrary to the specification.
+      expected_outcome: Fails diagonal and some generated grids.
+      code: |
+        def num_islands(grid):
+            seen = set()
+            count = 0
+            for r in range(len(grid)):
+                for c in range(len(grid[0])):
+                    if grid[r][c] == "1" and (r, c) not in seen:
+                        count += 1
+                        stack = [(r, c)]
+                        seen.add((r, c))
+                        while stack:
+                            y, x = stack.pop()
+                            for dy in (-1, 0, 1):
+                                for dx in (-1, 0, 1):
+                                    ny, nx = y + dy, x + dx
+                                    if 0 <= ny < len(grid) and 0 <= nx < len(grid[0]) and grid[ny][nx] == "1" and (ny, nx) not in seen:
+                                        seen.add((ny, nx))
+                                        stack.append((ny, nx))
+            return count
+
+- id: TASK-029
+  slug: connected-components
+  title: Count Connected Components
+  category: data_structures
+  subcategory: graphs
+  difficulty: medium
+  description: >-
+    Given n nodes labelled 0..n-1 and a list of undirected edges, return the number
+    of connected components. Isolated nodes are components of their own.
+  input_spec: "n: int; edges: list[[u, v]]"
+  output_spec: "int"
+  constraints:
+    - Edges may repeat and may be self-loops.
+  expected_behavior: Union-find with path compression or BFS over an adjacency list.
+  known_failure_patterns:
+    - id: ignores-isolated
+      description: Building components only from edges misses isolated nodes.
+  invocation: {entry_point: count_components}
+  examples:
+    - args: [5, [[0, 1], [1, 2], [3, 4]]]
+      expected: 2
+  tests:
+    - id: chain
+      args: [5, [[0, 1], [1, 2], [2, 3], [3, 4]]]
+      expected: 1
+      tags: [basic]
+    - id: no-edges
+      args: [3, []]
+      expected: 3
+      tags: [empty]
+      critical: true
+    - id: one-node
+      args: [1, []]
+      expected: 1
+      tags: [single]
+    - id: duplicate-edges
+      args: [4, [[0, 1], [0, 1], [1, 0]]]
+      expected: 3
+      tags: [duplicates]
+    - id: self-loop
+      args: [2, [[0, 0]]]
+      expected: 2
+      tags: [boundary]
+  generated:
+    - named: undirected_graph
+      params: {n: 12, density: 0.15}
+      count: 20
+      seed: 29
+  performance:
+    named: perf_graph
+  reference: |
+    def count_components(n: int, edges: list[list[int]]) -> int:
+        parent = list(range(n))
+
+        def find(x: int) -> int:
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        components = n
+        for u, v in edges:
+            ru, rv = find(u), find(v)
+            if ru != rv:
+                parent[ru] = rv
+                components -= 1
+        return components
+  candidates:
+    - key: bfs
+      title: BFS over adjacency lists
+      kind: correct
+      rationale: Correct traversal-based solution.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import deque
+
+
+        def count_components(n, edges):
+            adj = [[] for _ in range(n)]
+            for u, v in edges:
+                adj[u].append(v)
+                adj[v].append(u)
+            seen = [False] * n
+            comps = 0
+            for s in range(n):
+                if seen[s]:
+                    continue
+                comps += 1
+                seen[s] = True
+                q = deque([s])
+                while q:
+                    u = q.popleft()
+                    for w in adj[u]:
+                        if not seen[w]:
+                            seen[w] = True
+                            q.append(w)
+            return comps
+    - key: edges-only
+      title: Components derived from edges only
+      kind: edge_case_bug
+      rationale: Forgets nodes that have no edges.
+      expected_outcome: Fails no-edges, one-node and duplicate-edges.
+      code: |
+        def count_components(n, edges):
+            groups = []
+            for u, v in edges:
+                merged = [g for g in groups if u in g or v in g]
+                new = {u, v}.union(*merged)
+                groups = [g for g in groups if g not in merged] + [new]
+            return len(groups)
+    - key: no-compression
+      title: Union-find without path compression or ranks
+      kind: inefficient
+      rationale: Correct, but find() can degrade to O(n) per call.
+      expected_outcome: Passes all tests; slower growth on large graphs.
+      code: |
+        def count_components(n, edges):
+            parent = list(range(n))
+
+            def find(x):
+                while parent[x] != x:
+                    x = parent[x]
+                return x
+
+            count = n
+            for u, v in edges:
+                a, b = find(u), find(v)
+                if a != b:
+                    parent[a] = b
+                    count -= 1
+            return count
+
+- id: TASK-030
+  slug: course-schedule
+  title: Course Schedule (cycle detection)
+  category: data_structures
+  subcategory: graphs
+  difficulty: medium
+  description: >-
+    There are n courses 0..n-1. A pair [a, b] means b must be taken before a.
+    Return True if all courses can be finished (the prerequisite graph has no cycle).
+  input_spec: "n: int; prerequisites: list[[a, b]]"
+  output_spec: "bool"
+  constraints:
+    - A self-dependency is a cycle.
+    - Shared prerequisites (diamonds) are not cycles.
+  expected_behavior: Kahn's algorithm or DFS with three colours.
+  known_failure_patterns:
+    - id: two-state-dfs
+      description: A single 'visited' set reports a cycle for diamond-shaped dependencies.
+  invocation: {entry_point: can_finish}
+  examples:
+    - args: [2, [[1, 0]]]
+      expected: true
+    - args: [2, [[1, 0], [0, 1]]]
+      expected: false
+  tests:
+    - id: diamond
+      args: [4, [[1, 0], [2, 0], [3, 1], [3, 2]]]
+      expected: true
+      tags: [regression]
+      critical: true
+    - id: no-prereqs
+      args: [1, []]
+      expected: true
+      tags: [empty]
+    - id: self-loop
+      args: [3, [[0, 0]]]
+      expected: false
+      tags: [cycle]
+    - id: long-cycle
+      args: [3, [[1, 0], [2, 1], [0, 2]]]
+      expected: false
+      tags: [cycle]
+      critical: true
+  generated:
+    - named: dag
+      params: {n: 8, density: 0.3}
+      count: 10
+      seed: 30
+    - named: undirected_graph
+      params: {n: 6, density: 0.3}
+      count: 15
+      seed: 31
+  performance:
+    named: perf_dag
+  reference: |
+    from collections import deque
+
+
+    def can_finish(n: int, prerequisites: list[list[int]]) -> bool:
+        indegree = [0] * n
+        out: list[list[int]] = [[] for _ in range(n)]
+        for a, b in prerequisites:
+            out[b].append(a)
+            indegree[a] += 1
+        queue = deque(i for i in range(n) if indegree[i] == 0)
+        done = 0
+        while queue:
+            u = queue.popleft()
+            done += 1
+            for v in out[u]:
+                indegree[v] -= 1
+                if indegree[v] == 0:
+                    queue.append(v)
+        return done == n
+  candidates:
+    - key: three-colour
+      title: Iterative three-colour DFS
+      kind: correct
+      rationale: Correct DFS without recursion.
+      expected_outcome: Passes all tests.
+      code: |
+        def can_finish(n, prerequisites):
+            graph = [[] for _ in range(n)]
+            for a, b in prerequisites:
+                graph[b].append(a)
+            state = [0] * n
+            for start in range(n):
+                if state[start]:
+                    continue
+                stack = [(start, iter(graph[start]))]
+                state[start] = 1
+                while stack:
+                    node, it = stack[-1]
+                    nxt = next(it, None)
+                    if nxt is None:
+                        state[node] = 2
+                        stack.pop()
+                    elif state[nxt] == 1:
+                        return False
+                    elif state[nxt] == 0:
+                        state[nxt] = 1
+                        stack.append((nxt, iter(graph[nxt])))
+            return True
+    - key: visited-set
+      title: DFS with a single visited set
+      kind: edge_case_bug
+      rationale: Confuses "already visited" with "on the current path".
+      expected_outcome: Fails diamond.
+      code: |
+        def can_finish(n, prerequisites):
+            graph = {i: [] for i in range(n)}
+            for a, b in prerequisites:
+                graph[b].append(a)
+            for start in range(n):
+                visited = set()
+                stack = [start]
+                while stack:
+                    node = stack.pop()
+                    if node in visited:
+                        return False
+                    visited.add(node)
+                    stack.extend(graph[node])
+            return True

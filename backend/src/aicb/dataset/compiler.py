@@ -118,14 +118,14 @@ def compile_task(spec: TaskSpec, executor: Executor) -> CompiledTask:
         elif outcome["status"] != "ok":
             problems.append(f"{cid}: reference {outcome['status']}: {outcome.get('error', {}).get('message', '')}")
         else:
-            check = compare(decode(outcome["value"]), case.expected, spec.comparison)
+            check = compare(decode(outcome["value"]), decode(case.expected), spec.comparison)
             if not check.equal:
                 problems.append(f"{cid}: reference disagrees with authored expectation: {check.reason}")
         cases.append(
             CompiledTestCase(
                 id=cid, visibility=visibility, description=case.description, tags=case.tags or ["basic"],
                 critical=case.critical, args=encode(case.args), kwargs=encode(case.kwargs),
-                expected=None if case.expect_error else encode(case.expected),
+                expected=None if case.expect_error else encode(decode(case.expected)),
                 expect_error=case.expect_error, expected_source="authored",
                 timeout_s=case.timeout_s or timeout,
             )

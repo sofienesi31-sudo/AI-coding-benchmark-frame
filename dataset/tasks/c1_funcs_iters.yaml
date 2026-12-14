@@ -1,0 +1,952 @@
+# Category C - Python fundamentals: functions, iterators, generators. Synthetic material.
+# Custom drivers (driver_code) are trusted task code that runs inside the sandbox next
+# to the candidate and exercises it the way a caller would.
+
+- id: TASK-056
+  slug: compose-functions
+  title: Function Composition
+  category: python_fundamentals
+  subcategory: functions
+  difficulty: easy
+  description: >-
+    Implement `compose(*funcs)` returning a function that applies the functions right
+    to left: compose(f, g)(x) == f(g(x)). With no functions it returns the identity.
+  input_spec: "Driver passes named unary functions (inc, double, square, neg) and a value."
+  output_spec: "The composed function's result"
+  constraints:
+    - Right-to-left order, as in mathematics.
+    - compose() must work and return an identity function.
+  expected_behavior: functools.reduce with an identity initial value, or an explicit loop over reversed(funcs).
+  known_failure_patterns:
+    - id: left-to-right
+      description: Applying functions in the order given.
+    - id: empty-reduce
+      description: reduce() without an initial value fails for zero functions.
+  invocation:
+    kind: custom
+    entry_point: compose
+    driver_code: |
+      FUNCS = {
+          "inc": lambda v: v + 1,
+          "double": lambda v: v * 2,
+          "square": lambda v: v * v,
+          "neg": lambda v: -v,
+      }
+
+
+      def drive(module, names, x):
+          return module.compose(*[FUNCS[n] for n in names])(x)
+  examples:
+    - args: [["inc", "double"], 3]
+      expected: 7
+  tests:
+    - id: identity
+      args: [[], 5]
+      expected: 5
+      tags: [empty]
+      critical: true
+    - id: single
+      args: [["square"], -3]
+      expected: 9
+      tags: [single]
+    - id: three
+      args: [["neg", "inc", "double"], 2]
+      expected: -5
+      tags: [ordering]
+      critical: true
+  generated:
+    - strategy: hypothesis
+      args: [{list: {of: {choice: [inc, double, square, neg]}, len: [0, 4]}}, {int: [-5, 5]}]
+      count: 25
+      tags: [property]
+  reference: |
+    from collections.abc import Callable
+    from typing import Any
+
+
+    def compose(*funcs: Callable[[Any], Any]) -> Callable[[Any], Any]:
+        def composed(value: Any) -> Any:
+            for func in reversed(funcs):
+                value = func(value)
+            return value
+
+        return composed
+  candidates:
+    - key: reduce-identity
+      title: reduce with identity
+      kind: correct
+      rationale: Functional-style correct implementation.
+      expected_outcome: Passes all tests.
+      code: |
+        from functools import reduce
+
+
+        def compose(*funcs):
+            return reduce(lambda f, g: lambda x: f(g(x)), funcs, lambda x: x)
+    - key: left-to-right
+      title: Applies functions in given order
+      kind: incorrect_assumption
+      rationale: Pipeline order instead of composition order.
+      expected_outcome: Fails the example and three.
+      code: |
+        def compose(*funcs):
+            def run(x):
+                for f in funcs:
+                    x = f(x)
+                return x
+            return run
+    - key: reduce-no-initial
+      title: reduce without an initial value
+      kind: edge_case_bug
+      rationale: Crashes when called with no functions.
+      expected_outcome: TypeError on identity.
+      code: |
+        from functools import reduce
+
+
+        def compose(*funcs):
+            return reduce(lambda f, g: lambda x: f(g(x)), funcs)
+
+- id: TASK-057
+  slug: safe-default-argument
+  title: Append Without a Shared Default
+  category: python_fundamentals
+  subcategory: functions
+  difficulty: easy
+  description: >-
+    Implement `append_item(item, items=None)` that appends `item` to `items` and
+    returns the list. When `items` is omitted a new empty list must be used for each
+    call. The driver records the lists returned by a sequence of calls.
+  input_spec: "calls: list of [item, existing_list_or_null]"
+  output_spec: "list of the returned lists (as seen after all calls)"
+  constraints:
+    - Calls without `items` must not share state.
+  expected_behavior: Use None as the default and create the list inside the function.
+  known_failure_patterns:
+    - id: mutable-default
+      description: "`items=[]` is evaluated once, so every call shares the same list."
+  invocation:
+    kind: custom
+    entry_point: append_item
+    driver_code: |
+      def drive(module, calls):
+          results = []
+          for item, existing in calls:
+              if existing is None:
+                  results.append(module.append_item(item))
+              else:
+                  results.append(module.append_item(item, list(existing)))
+          return results
+  examples:
+    - args: [[[5, [1]]]]
+      expected: [[1, 5]]
+  tests:
+    - id: two-fresh-calls
+      args: [[[1, null], [2, null]]]
+      expected: [[1], [2]]
+      tags: [stateful, regression]
+      critical: true
+    - id: mixed
+      args: [[[1, null], [2, [9]], [3, null]]]
+      expected: [[1], [9, 2], [3]]
+      tags: [stateful]
+    - id: none-items
+      args: [[[null, null]]]
+      expected: [[null]]
+      tags: [boundary]
+  reference: |
+    from typing import Any
+
+
+    def append_item(item: Any, items: list[Any] | None = None) -> list[Any]:
+        if items is None:
+            items = []
+        items.append(item)
+        return items
+  candidates:
+    - key: none-sentinel
+      title: None sentinel with conditional expression
+      kind: correct
+      rationale: Idiomatic correct version.
+      expected_outcome: Passes all tests.
+      code: |
+        def append_item(item, items=None):
+            items = [] if items is None else items
+            items.append(item)
+            return items
+    - key: mutable-default
+      title: Mutable default argument
+      kind: edge_case_bug
+      rationale: The best-known Python pitfall; passes single-call tests.
+      expected_outcome: Fails two-fresh-calls and mixed.
+      code: |
+        def append_item(item, items=[]):
+            items.append(item)
+            return items
+
+- id: TASK-058
+  slug: counter-closure
+  title: Independent Counter Closures
+  category: python_fundamentals
+  subcategory: functions
+  difficulty: easy
+  description: >-
+    `make_counter(start=0, step=1)` returns a function; its first call returns
+    `start`, each later call adds `step`. Counters must be independent of each other.
+  input_spec: "ops: list of ['new', start, step] or ['call', counter_index]"
+  output_spec: "list of values returned by the 'call' operations"
+  constraints:
+    - Two counters never share state.
+  expected_behavior: A closure over a nonlocal variable (or an itertools.count iterator).
+  known_failure_patterns:
+    - id: global-state
+      description: Storing the current value in a module-level global.
+    - id: pre-increment
+      description: Adding the step before returning, so the first call skips start.
+  invocation:
+    kind: custom
+    entry_point: make_counter
+    driver_code: |
+      def drive(module, ops):
+          counters = []
+          out = []
+          for op in ops:
+              if op[0] == "new":
+                  counters.append(module.make_counter(op[1], op[2]))
+              else:
+                  out.append(counters[op[1]]())
+          return out
+  examples:
+    - args: [[["new", 0, 1], ["call", 0], ["call", 0], ["call", 0]]]
+      expected: [0, 1, 2]
+  tests:
+    - id: independent
+      args: [[["new", 10, 5], ["new", 0, 1], ["call", 0], ["call", 1], ["call", 0], ["call", 1]]]
+      expected: [10, 0, 15, 1]
+      tags: [stateful]
+      critical: true
+    - id: negative-step
+      args: [[["new", 3, -2], ["call", 0], ["call", 0], ["call", 0]]]
+      expected: [3, 1, -1]
+      tags: [negative]
+    - id: no-calls
+      args: [[["new", 1, 1]]]
+      expected: []
+      tags: [empty]
+  reference: |
+    from collections.abc import Callable
+
+
+    def make_counter(start: int = 0, step: int = 1) -> Callable[[], int]:
+        current = start - step
+
+        def counter() -> int:
+            nonlocal current
+            current += step
+            return current
+
+        return counter
+  candidates:
+    - key: itertools-count
+      title: itertools.count
+      kind: correct
+      rationale: Correct and concise.
+      expected_outcome: Passes all tests.
+      code: |
+        import itertools
+
+
+        def make_counter(start=0, step=1):
+            it = itertools.count(start, step)
+            return lambda: next(it)
+    - key: global
+      title: Module-level state
+      kind: edge_case_bug
+      rationale: Works for a single counter only.
+      expected_outcome: Fails independent.
+      code: |
+        _state = {}
+
+
+        def make_counter(start=0, step=1):
+            _state["value"] = start - step
+            _state["step"] = step
+
+            def counter():
+                _state["value"] += _state["step"]
+                return _state["value"]
+
+            return counter
+    - key: pre-increment
+      title: Increments before returning
+      kind: edge_case_bug
+      rationale: Off-by-one in closure state.
+      expected_outcome: Fails every test with calls.
+      code: |
+        def make_counter(start=0, step=1):
+            value = start
+
+            def counter():
+                nonlocal value
+                value += step
+                return value
+
+            return counter
+
+- id: TASK-059
+  slug: chunked-iterator
+  title: Chunk Any Iterable
+  category: python_fundamentals
+  subcategory: iterators
+  difficulty: easy
+  description: >-
+    `chunked(iterable, size)` yields lists of up to `size` consecutive items; the
+    last chunk may be shorter. It must work with any iterable, including one-shot
+    iterators. size < 1 raises ValueError.
+  input_spec: "iterable: an iterator (not a list); size: int"
+  output_spec: "iterator of lists (collected into a list by the harness)"
+  constraints:
+    - Do not call len() or slice the input.
+    - The final partial chunk is kept.
+  expected_behavior: itertools.islice in a loop.
+  known_failure_patterns:
+    - id: drops-partial
+      description: zip(*[iter(it)] * n) drops the trailing partial chunk.
+    - id: needs-sequence
+      description: Slicing or len() fails on iterators.
+  invocation: {entry_point: chunked, arg_adapters: [iter, null], result_adapter: list}
+  examples:
+    - args: [[1, 2, 3, 4, 5], 2]
+      expected: [[1, 2], [3, 4], [5]]
+  tests:
+    - id: empty
+      args: [[], 3]
+      expected: []
+      tags: [empty]
+    - id: size-larger
+      args: [[1, 2], 5]
+      expected: [[1, 2]]
+      tags: [boundary]
+      critical: true
+    - id: exact
+      args: [["a", "b", "c", "d"], 2]
+      expected: [["a", "b"], ["c", "d"]]
+      tags: [basic]
+    - id: size-zero
+      args: [[1], 0]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{list: {of: {int: [0, 9]}, len: [0, 12]}}, {int: [1, 5]}]
+      count: 20
+      seed: 59
+  performance:
+    args: [{list: {of: {int: [0, 9]}, len: ["$n", "$n"]}}, {const: 7}]
+  reference: |
+    from collections.abc import Iterable, Iterator
+    from itertools import islice
+    from typing import Any
+
+
+    def chunked(iterable: Iterable[Any], size: int) -> Iterator[list[Any]]:
+        if size < 1:
+            raise ValueError("size must be >= 1")
+        it = iter(iterable)
+
+        def generate() -> Iterator[list[Any]]:
+            while chunk := list(islice(it, size)):
+                yield chunk
+
+        return generate()
+  candidates:
+    - key: islice-generator
+      title: Generator with islice
+      kind: correct
+      rationale: Correct; validation happens on first iteration, which the harness performs.
+      expected_outcome: Passes all tests.
+      code: |
+        from itertools import islice
+
+
+        def chunked(iterable, size):
+            if size < 1:
+                raise ValueError("size must be positive")
+            it = iter(iterable)
+            while True:
+                chunk = list(islice(it, size))
+                if not chunk:
+                    return
+                yield chunk
+    - key: zip-trick
+      title: zip(*[it] * n)
+      kind: edge_case_bug
+      rationale: Popular idiom that silently drops the partial chunk.
+      expected_outcome: Fails the example and size-larger.
+      code: |
+        def chunked(iterable, size):
+            if size < 1:
+                raise ValueError("size must be positive")
+            it = iter(iterable)
+            return [list(group) for group in zip(*[it] * size)]
+    - key: slicing
+      title: Slices the input
+      kind: incorrect_assumption
+      rationale: Assumes a sequence.
+      expected_outcome: TypeError on every iterator input.
+      code: |
+        def chunked(iterable, size):
+            if size < 1:
+                raise ValueError("size must be positive")
+            return [iterable[i:i + size] for i in range(0, len(iterable), size)]
+
+- id: TASK-060
+  slug: peekable-iterator
+  title: Peekable Iterator
+  category: python_fundamentals
+  subcategory: iterators
+  difficulty: medium
+  description: >-
+    `PeekableIterator(items)` wraps iter(items) and provides `peek()` (next item
+    without consuming it), `next()` and `has_next()`. peek()/next() on an exhausted
+    iterator raise StopIteration.
+  input_spec: "args: [[items], [[method, [args]], ...]]"
+  output_spec: "list of return values ({__error__: StopIteration} when raised)"
+  constraints:
+    - peek() is idempotent.
+    - has_next() never loses an element.
+  expected_behavior: Cache one look-ahead item with a sentinel.
+  known_failure_patterns:
+    - id: peek-consumes
+      description: peek() advancing the underlying iterator.
+    - id: has-next-consumes
+      description: has_next() calling next() without caching the item.
+  invocation: {kind: class_ops, entry_point: PeekableIterator}
+  examples:
+    - args: [[[1, 2, 3]], [["peek", []], ["next", []], ["next", []], ["has_next", []], ["next", []], ["has_next", []]]]
+      expected: [1, 1, 2, true, 3, false]
+  tests:
+    - id: double-peek
+      args: [[[7, 8]], [["peek", []], ["peek", []], ["next", []], ["next", []]]]
+      expected: [7, 7, 7, 8]
+      tags: [stateful]
+      critical: true
+    - id: has-next-twice
+      args: [[[1, 2]], [["has_next", []], ["has_next", []], ["next", []], ["next", []]]]
+      expected: [true, true, 1, 2]
+      tags: [stateful]
+      critical: true
+    - id: exhausted
+      args: [[[]], [["has_next", []], ["peek", []], ["next", []]]]
+      expected: [false, {__error__: StopIteration}, {__error__: StopIteration}]
+      tags: [empty]
+    - id: none-values
+      args: [[[null, 0]], [["peek", []], ["next", []], ["has_next", []], ["next", []], ["has_next", []]]]
+      expected: [null, null, true, 0, false]
+      tags: [boundary]
+  reference: |
+    from collections.abc import Iterable
+    from typing import Any
+
+    _EMPTY = object()
+
+
+    class PeekableIterator:
+        def __init__(self, items: Iterable[Any]) -> None:
+            self._it = iter(items)
+            self._cached: Any = _EMPTY
+
+        def peek(self) -> Any:
+            if self._cached is _EMPTY:
+                self._cached = next(self._it)
+            return self._cached
+
+        def next(self) -> Any:
+            if self._cached is not _EMPTY:
+                value, self._cached = self._cached, _EMPTY
+                return value
+            return next(self._it)
+
+        def has_next(self) -> bool:
+            try:
+                self.peek()
+            except StopIteration:
+                return False
+            return True
+  candidates:
+    - key: sentinel-cache
+      title: Sentinel cache
+      kind: correct
+      rationale: Correct alternative structure.
+      expected_outcome: Passes all tests.
+      code: |
+        class PeekableIterator:
+            _NOTHING = object()
+
+            def __init__(self, items):
+                self.it = iter(items)
+                self.buf = self._NOTHING
+
+            def _fill(self):
+                if self.buf is self._NOTHING:
+                    self.buf = next(self.it, self._NOTHING)
+
+            def peek(self):
+                self._fill()
+                if self.buf is self._NOTHING:
+                    raise StopIteration
+                return self.buf
+
+            def next(self):
+                value = self.peek()
+                self.buf = self._NOTHING
+                return value
+
+            def has_next(self):
+                self._fill()
+                return self.buf is not self._NOTHING
+    - key: none-as-empty
+      title: Uses None as "no cached item"
+      kind: edge_case_bug
+      rationale: Breaks when None is a legitimate element.
+      expected_outcome: Fails none-values.
+      code: |
+        class PeekableIterator:
+            def __init__(self, items):
+                self.it = iter(items)
+                self.cached = None
+
+            def peek(self):
+                if self.cached is None:
+                    self.cached = next(self.it)
+                return self.cached
+
+            def next(self):
+                if self.cached is not None:
+                    v, self.cached = self.cached, None
+                    return v
+                return next(self.it)
+
+            def has_next(self):
+                try:
+                    self.peek()
+                    return True
+                except StopIteration:
+                    return False
+    - key: has-next-consumes
+      title: has_next consumes an item
+      kind: edge_case_bug
+      rationale: Calls next() to test for exhaustion and drops the value.
+      expected_outcome: Fails the example and has-next-twice.
+      code: |
+        class PeekableIterator:
+            def __init__(self, items):
+                self.items = list(items)
+                self.pos = 0
+
+            def peek(self):
+                if self.pos >= len(self.items):
+                    raise StopIteration
+                return self.items[self.pos]
+
+            def next(self):
+                value = self.peek()
+                self.pos += 1
+                return value
+
+            def has_next(self):
+                try:
+                    self.next()
+                    return True
+                except StopIteration:
+                    return False
+
+- id: TASK-061
+  slug: round-robin
+  title: Round-Robin Interleave
+  category: python_fundamentals
+  subcategory: iterators
+  difficulty: medium
+  description: >-
+    `round_robin(*iterables)` yields one item from each iterable in turn, skipping
+    exhausted ones, until all are exhausted.
+  input_spec: "Driver passes iterators over the given lists."
+  output_spec: "list (driver collects the output)"
+  constraints:
+    - Iterables may have different lengths or be empty.
+  expected_behavior: Cycle over active iterators, removing exhausted ones.
+  known_failure_patterns:
+    - id: zip-shortest
+      description: zip() stops at the shortest iterable.
+    - id: concatenation
+      description: itertools.chain concatenates instead of interleaving.
+  invocation:
+    kind: custom
+    entry_point: round_robin
+    driver_code: |
+      def drive(module, lists):
+          return list(module.round_robin(*[iter(values) for values in lists]))
+  examples:
+    - args: [[[1, 2, 3], [4, 5], [6]]]
+      expected: [1, 4, 6, 2, 5, 3]
+  tests:
+    - id: none
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: leading-empty
+      args: [[[], [1]]]
+      expected: [1]
+      tags: [empty]
+      critical: true
+    - id: uneven
+      args: [[["a"], [], ["b", "c"]]]
+      expected: ["a", "b", "c"]
+      tags: [boundary]
+      critical: true
+  generated:
+    - args: [{list: {of: {list: {of: {int: [0, 9]}, len: [0, 4]}}, len: [0, 4]}}]
+      count: 20
+      seed: 61
+  reference: |
+    from collections import deque
+    from collections.abc import Iterable, Iterator
+    from typing import Any
+
+
+    def round_robin(*iterables: Iterable[Any]) -> Iterator[Any]:
+        active = deque(iter(it) for it in iterables)
+        while active:
+            it = active.popleft()
+            try:
+                value = next(it)
+            except StopIteration:
+                continue
+            yield value
+            active.append(it)
+  candidates:
+    - key: zip-longest
+      title: zip_longest with a sentinel
+      kind: correct
+      rationale: Correct alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        from itertools import zip_longest
+
+        _GAP = object()
+
+
+        def round_robin(*iterables):
+            for row in zip_longest(*iterables, fillvalue=_GAP):
+                for item in row:
+                    if item is not _GAP:
+                        yield item
+    - key: zip
+      title: Plain zip
+      kind: edge_case_bug
+      rationale: Stops when the shortest iterable ends.
+      expected_outcome: Fails the example, leading-empty and uneven.
+      code: |
+        def round_robin(*iterables):
+            for row in zip(*iterables):
+                yield from row
+    - key: chain
+      title: itertools.chain
+      kind: incorrect_assumption
+      rationale: Concatenates instead of interleaving.
+      expected_outcome: Fails the example.
+      code: |
+        from itertools import chain
+
+
+        def round_robin(*iterables):
+            return chain(*iterables)
+
+- id: TASK-062
+  slug: fibonacci-generator
+  title: Infinite Fibonacci Generator
+  category: python_fundamentals
+  subcategory: generators
+  difficulty: easy
+  description: >-
+    `fibonacci()` returns an infinite generator of Fibonacci numbers starting
+    0, 1, 1, 2, 3, ... The driver takes the first n values.
+  input_spec: "n: number of values the driver takes"
+  output_spec: "list[int]"
+  constraints:
+    - The generator must be infinite.
+  expected_behavior: A while-True loop with two running values.
+  known_failure_patterns:
+    - id: wrong-start
+      description: Starting at 1, 1.
+    - id: finite
+      description: Returning a finite precomputed list.
+  invocation:
+    kind: custom
+    entry_point: fibonacci
+    driver_code: |
+      from itertools import islice
+
+
+      def drive(module, n):
+          return list(islice(module.fibonacci(), n))
+  examples:
+    - args: [10]
+      expected: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34]
+  tests:
+    - id: zero
+      args: [0]
+      expected: []
+      tags: [empty]
+    - id: one
+      args: [1]
+      expected: [0]
+      tags: [single]
+      critical: true
+    - id: many
+      args: [40]
+      expected: [0, 1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946, 17711, 28657, 46368, 75025, 121393, 196418, 317811, 514229, 832040, 1346269, 2178309, 3524578, 5702887, 9227465, 14930352, 24157817, 39088169, 63245986]
+      tags: [large]
+      critical: true
+  reference: |
+    from collections.abc import Iterator
+
+
+    def fibonacci() -> Iterator[int]:
+        a, b = 0, 1
+        while True:
+            yield a
+            a, b = b, a + b
+  candidates:
+    - key: classic
+      title: Two running values
+      kind: correct
+      rationale: Standard generator.
+      expected_outcome: Passes all tests.
+      code: |
+        def fibonacci():
+            prev, cur = 0, 1
+            yield prev
+            while True:
+                yield cur
+                prev, cur = cur, prev + cur
+    - key: starts-at-one
+      title: Starts at 1, 1
+      kind: edge_case_bug
+      rationale: Uses a different convention than specified.
+      expected_outcome: Fails every non-empty test.
+      code: |
+        def fibonacci():
+            a, b = 1, 1
+            while True:
+                yield a
+                a, b = b, a + b
+    - key: finite
+      title: Precomputed 30 values
+      kind: incorrect_assumption
+      rationale: Assumes callers never need more than 30 values.
+      expected_outcome: Fails many (only 30 values).
+      code: |
+        def fibonacci():
+            values = [0, 1]
+            while len(values) < 30:
+                values.append(values[-1] + values[-2])
+            return iter(values)
+
+- id: TASK-063
+  slug: lazy-running-totals
+  title: Lazy Running Totals
+  category: python_fundamentals
+  subcategory: generators
+  difficulty: easy
+  description: >-
+    `running_totals(iterable)` lazily yields cumulative sums. It must work on
+    infinite iterators: the driver also takes the first values from
+    running_totals(itertools.count(1)).
+  input_spec: "values: list or null; take: int or null (when set, an infinite input is used)"
+  output_spec: "list of totals"
+  constraints:
+    - Must not materialise the input.
+  expected_behavior: A generator (or itertools.accumulate) over the iterator.
+  known_failure_patterns:
+    - id: eager
+      description: Calling list() on the input never returns for infinite iterators.
+    - id: total-before-add
+      description: Yielding the total before adding the current value.
+  invocation:
+    kind: custom
+    entry_point: running_totals
+    driver_code: |
+      import itertools
+
+
+      def drive(module, values, take):
+          if take is None:
+              return list(module.running_totals(iter(values)))
+          return list(itertools.islice(module.running_totals(itertools.count(1)), take))
+  examples:
+    - args: [[1, 2, 3], null]
+      expected: [1, 3, 6]
+  tests:
+    - id: empty
+      args: [[], null]
+      expected: []
+      tags: [empty]
+    - id: infinite-input
+      args: [null, 5]
+      expected: [1, 3, 6, 10, 15]
+      tags: [regression]
+      critical: true
+    - id: negatives
+      args: [[-1, 1, -2], null]
+      expected: [-1, 0, -2]
+      tags: [negative]
+  generated:
+    - args: [{list: {of: {int: [-9, 9]}, len: [0, 10]}}, {const: null}]
+      count: 15
+      seed: 63
+  reference: |
+    from collections.abc import Iterable, Iterator
+
+
+    def running_totals(iterable: Iterable[int]) -> Iterator[int]:
+        total = 0
+        for value in iterable:
+            total += value
+            yield total
+  candidates:
+    - key: accumulate
+      title: itertools.accumulate
+      kind: correct
+      rationale: Lazy standard-library solution.
+      expected_outcome: Passes all tests.
+      code: |
+        from itertools import accumulate
+
+
+        def running_totals(iterable):
+            return accumulate(iterable)
+    - key: eager
+      title: Materialises the input
+      kind: incorrect_assumption
+      rationale: Assumes finite input; never returns on an infinite iterator.
+      expected_outcome: Times out or runs out of memory on infinite-input.
+      code: |
+        def running_totals(iterable):
+            values = list(iterable)
+            out, total = [], 0
+            for v in values:
+                total += v
+                out.append(total)
+            return out
+    - key: off-by-one
+      title: Yields before adding
+      kind: edge_case_bug
+      rationale: Order of statements inside the loop is swapped.
+      expected_outcome: Fails every non-empty test.
+      code: |
+        def running_totals(iterable):
+            total = 0
+            for v in iterable:
+                yield total
+                total += v
+
+- id: TASK-064
+  slug: sliding-windows
+  title: Sliding Windows Generator
+  category: python_fundamentals
+  subcategory: generators
+  difficulty: medium
+  description: >-
+    `sliding_windows(iterable, k)` yields tuples of k consecutive items. Works on any
+    iterator; yields nothing if fewer than k items exist; k < 1 raises ValueError.
+  input_spec: "iterable: iterator; k: int"
+  output_spec: "iterator of tuples (compared as lists)"
+  constraints:
+    - No padding of incomplete windows.
+  expected_behavior: A deque with maxlen=k.
+  known_failure_patterns:
+    - id: partial-windows
+      description: Yielding the shrinking windows at the end.
+    - id: needs-sequence
+      description: Using len() or indexing on an iterator.
+  invocation: {entry_point: sliding_windows, arg_adapters: [iter, null], result_adapter: list}
+  examples:
+    - args: [[1, 2, 3, 4], 2]
+      expected: [[1, 2], [2, 3], [3, 4]]
+  tests:
+    - id: too-short
+      args: [[1, 2], 3]
+      expected: []
+      tags: [boundary]
+      critical: true
+    - id: k-equals-n
+      args: [["a", "b"], 2]
+      expected: [["a", "b"]]
+      tags: [boundary]
+    - id: empty
+      args: [[], 1]
+      expected: []
+      tags: [empty]
+    - id: k-zero
+      args: [[1, 2], 0]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{list: {of: {int: [0, 9]}, len: [0, 10]}}, {int: [1, 4]}]
+      count: 20
+      seed: 64
+  performance:
+    args: [{list: {of: {int: [0, 9]}, len: ["$n", "$n"]}}, {const: 5}]
+  reference: |
+    from collections import deque
+    from collections.abc import Iterable, Iterator
+    from typing import Any
+
+
+    def sliding_windows(iterable: Iterable[Any], k: int) -> Iterator[tuple[Any, ...]]:
+        if k < 1:
+            raise ValueError("k must be >= 1")
+        window: deque[Any] = deque(maxlen=k)
+        for item in iterable:
+            window.append(item)
+            if len(window) == k:
+                yield tuple(window)
+  candidates:
+    - key: tee-islice
+      title: itertools.tee and islice
+      kind: correct
+      rationale: Correct standard-library construction.
+      expected_outcome: Passes all tests.
+      code: |
+        from itertools import islice, tee
+
+
+        def sliding_windows(iterable, k):
+            if k < 1:
+                raise ValueError("k must be >= 1")
+            iterators = tee(iterable, k)
+            for i, it in enumerate(iterators):
+                next(islice(it, i, i), None)
+            return zip(*iterators)
+    - key: partial
+      title: Emits partial windows
+      kind: edge_case_bug
+      rationale: Yields a window for every position, including incomplete ones.
+      expected_outcome: Fails too-short and the example.
+      code: |
+        def sliding_windows(iterable, k):
+            if k < 1:
+                raise ValueError("k must be >= 1")
+            items = list(iterable)
+            for i in range(len(items)):
+                yield tuple(items[i:i + k])
+    - key: indexing
+      title: Indexes the input
+      kind: incorrect_assumption
+      rationale: Assumes a sequence argument.
+      expected_outcome: TypeError on iterator input.
+      code: |
+        def sliding_windows(seq, k):
+            if k < 1:
+                raise ValueError("k must be >= 1")
+            return (tuple(seq[i:i + k]) for i in range(len(seq) - k + 1))

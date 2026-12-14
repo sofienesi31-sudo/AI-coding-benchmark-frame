@@ -1,0 +1,1642 @@
+# Category D - Data processing: CSV, JSON, transformation, nested data, Unicode.
+# Synthetic material. CSV and JSON inputs are passed as text.
+
+- id: TASK-074
+  slug: csv-sum-by-city
+  title: CSV Totals per City
+  category: data_processing
+  subcategory: csv
+  difficulty: easy
+  description: >-
+    Parse CSV text with header `name,city,amount` (RFC 4180 quoting: fields may
+    contain commas and doubled quotes) and return {city: total amount} as floats.
+  input_spec: "text: str (CSV with header)"
+  output_spec: "dict[str, float]"
+  constraints:
+    - Quoted fields may contain commas and escaped quotes.
+    - Amounts may have decimals.
+  expected_behavior: csv.DictReader over io.StringIO(text).
+  known_failure_patterns:
+    - id: split-comma
+      description: line.split(',') breaks quoted fields.
+    - id: int-amounts
+      description: int() fails on decimal amounts.
+  invocation: {entry_point: totals_by_city}
+  comparison: {mode: float, rel_tol: 1.0e-9, abs_tol: 1.0e-9}
+  examples:
+    - args: ["name,city,amount\nAna,Oslo,10.50\nBo,Oslo,2.25\nChen,Lima,1\n"]
+      expected: {Oslo: 12.75, Lima: 1.0}
+  tests:
+    - id: quoted-commas
+      args: ["name,city,amount\n\"Lee, Jr.\",\"New York, NY\",5\nAna,Oslo,1.5\n"]
+      expected: {"New York, NY": 5.0, Oslo: 1.5}
+      tags: [regression]
+      critical: true
+    - id: escaped-quote
+      args: ["name,city,amount\n\"O\"\"Neil\",Kyiv,3\n"]
+      expected: {Kyiv: 3.0}
+      tags: [boundary]
+    - id: header-only
+      args: ["name,city,amount\n"]
+      expected: {}
+      tags: [empty]
+    - id: unicode-city
+      args: ["name,city,amount\nÉmile,São Paulo,2.5\nFarah,São Paulo,0.5\n"]
+      expected: {"São Paulo": 3.0}
+      tags: [unicode]
+  generated:
+    - named: csv_rows
+      params: {n: 8}
+      count: 15
+      seed: 74
+  performance:
+    named: perf_csv
+  reference: |
+    import csv
+    import io
+
+
+    def totals_by_city(text: str) -> dict[str, float]:
+        totals: dict[str, float] = {}
+        for row in csv.DictReader(io.StringIO(text)):
+            totals[row["city"]] = totals.get(row["city"], 0.0) + float(row["amount"])
+        return totals
+  candidates:
+    - key: csv-reader
+      title: csv.reader with header lookup
+      kind: correct
+      rationale: Correct use of the csv module.
+      expected_outcome: Passes all tests.
+      code: |
+        import csv
+        from collections import defaultdict
+
+
+        def totals_by_city(text):
+            rows = csv.reader(text.splitlines())
+            header = next(rows, None)
+            if header is None:
+                return {}
+            ci, ai = header.index("city"), header.index("amount")
+            out = defaultdict(float)
+            for r in rows:
+                out[r[ci]] += float(r[ai])
+            return dict(out)
+    - key: split-comma
+      title: Splits lines on commas
+      kind: incorrect_assumption
+      rationale: Assumes fields never contain commas or quotes.
+      expected_outcome: Fails quoted-commas and generated rows with quoting.
+      code: |
+        def totals_by_city(text):
+            lines = text.strip().split("\n")[1:]
+            out = {}
+            for line in lines:
+                name, city, amount = line.split(",")[:3]
+                out[city] = out.get(city, 0.0) + float(amount)
+            return out
+    - key: int-amounts
+      title: Parses amounts with int()
+      kind: incorrect_assumption
+      rationale: Assumes whole-number amounts.
+      expected_outcome: ValueError on decimal amounts.
+      code: |
+        import csv
+        import io
+
+
+        def totals_by_city(text):
+            out = {}
+            for row in csv.DictReader(io.StringIO(text)):
+                out[row["city"]] = out.get(row["city"], 0) + int(row["amount"])
+            return out
+
+- id: TASK-075
+  slug: csv-validate-rows
+  title: CSV Row Validation
+  category: data_processing
+  subcategory: csv
+  difficulty: easy
+  description: >-
+    Return the 1-based numbers of data rows (the first row after the header is
+    row 1) whose field count differs from the header's. Blank lines are skipped and
+    do not receive a number. Quoted fields follow RFC 4180.
+  input_spec: "text: str"
+  output_spec: "list[int]"
+  constraints:
+    - Empty text or header-only text returns [].
+  expected_behavior: csv.reader, skipping empty records.
+  known_failure_patterns:
+    - id: counts-header
+      description: Numbering rows from the header line.
+    - id: split-comma
+      description: Counting commas miscounts quoted fields.
+  invocation: {entry_point: invalid_rows}
+  examples:
+    - args: ["a,b\n1,2\n3\n4,5,6\n"]
+      expected: [2, 3]
+  tests:
+    - id: quoted
+      args: ["a,b\n\"x,y\",2\n"]
+      expected: []
+      tags: [regression]
+      critical: true
+    - id: empty
+      args: [""]
+      expected: []
+      tags: [empty]
+    - id: blank-line
+      args: ["a,b\n1,2\n\n3\n"]
+      expected: [2]
+      tags: [whitespace]
+      critical: true
+    - id: header-only
+      args: ["a,b,c\n"]
+      expected: []
+      tags: [empty]
+  reference: |
+    import csv
+    import io
+
+
+    def invalid_rows(text: str) -> list[int]:
+        rows = [row for row in csv.reader(io.StringIO(text)) if row]
+        if not rows:
+            return []
+        width = len(rows[0])
+        return [i for i, row in enumerate(rows[1:], start=1) if len(row) != width]
+  candidates:
+    - key: reader-enumerate
+      title: csv.reader with enumerate
+      kind: correct
+      rationale: Correct alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        import csv
+
+
+        def invalid_rows(text):
+            it = (r for r in csv.reader(text.splitlines()) if r)
+            header = next(it, None)
+            if header is None:
+                return []
+            return [n for n, r in enumerate(it, 1) if len(r) != len(header)]
+    - key: counts-header
+      title: Numbers rows from the header
+      kind: edge_case_bug
+      rationale: Off-by-one numbering.
+      expected_outcome: Fails the example and blank-line.
+      code: |
+        import csv
+        import io
+
+
+        def invalid_rows(text):
+            rows = [r for r in csv.reader(io.StringIO(text)) if r]
+            if not rows:
+                return []
+            return [i for i, r in enumerate(rows) if len(r) != len(rows[0])][0:] and [
+                i + 1 for i, r in enumerate(rows) if i and len(r) != len(rows[0])
+            ]
+    - key: comma-count
+      title: Counts commas
+      kind: incorrect_assumption
+      rationale: Ignores quoting.
+      expected_outcome: Fails quoted.
+      code: |
+        def invalid_rows(text):
+            lines = [l for l in text.splitlines() if l.strip()]
+            if not lines:
+                return []
+            width = lines[0].count(",")
+            return [i for i, l in enumerate(lines[1:], 1) if l.count(",") != width]
+
+- id: TASK-076
+  slug: csv-column-stats
+  title: CSV Numeric Column Statistics
+  category: data_processing
+  subcategory: csv
+  difficulty: medium
+  description: >-
+    For the named column, return {"count", "min", "max", "mean"} over values that
+    parse as floats. Blank and non-numeric cells are skipped (not treated as 0).
+    With no numeric values, min/max/mean are null and count is 0. An unknown column
+    raises KeyError.
+  input_spec: "text: str (CSV with header); column: str"
+  output_spec: "dict"
+  constraints:
+    - Missing values are skipped, not zero.
+  expected_behavior: csv.DictReader, try float() per cell, statistics over the parsed values.
+  known_failure_patterns:
+    - id: blank-as-zero
+      description: Treating blank cells as 0 distorts min and mean.
+    - id: silent-unknown-column
+      description: Returning empty stats for a misspelt column hides the error.
+  invocation: {entry_point: column_stats}
+  comparison: {mode: float, rel_tol: 1.0e-9, abs_tol: 1.0e-9}
+  examples:
+    - args: ["id,score\n1,10\n2,20\n3,30\n", "score"]
+      expected: {count: 3, min: 10.0, max: 30.0, mean: 20.0}
+  tests:
+    - id: blanks
+      args: ["id,score\n1,10\n2,\n3,40\n", "score"]
+      expected: {count: 2, min: 10.0, max: 40.0, mean: 25.0}
+      tags: [empty, regression]
+      critical: true
+    - id: non-numeric
+      args: ["id,score\n1,n/a\n2,-5.5\n", "score"]
+      expected: {count: 1, min: -5.5, max: -5.5, mean: -5.5}
+      tags: [invalid]
+    - id: no-values
+      args: ["id,score\n1,\n", "score"]
+      expected: {count: 0, min: null, max: null, mean: null}
+      tags: [empty]
+    - id: unknown-column
+      args: ["id,score\n1,2\n", "points"]
+      expect_error: KeyError
+      tags: [invalid]
+  reference: |
+    import csv
+    import io
+
+
+    def column_stats(text: str, column: str) -> dict:
+        reader = csv.DictReader(io.StringIO(text))
+        if reader.fieldnames is None or column not in reader.fieldnames:
+            raise KeyError(column)
+        values = []
+        for row in reader:
+            try:
+                values.append(float(row[column]))
+            except (TypeError, ValueError):
+                continue
+        if not values:
+            return {"count": 0, "min": None, "max": None, "mean": None}
+        return {"count": len(values), "min": min(values), "max": max(values), "mean": sum(values) / len(values)}
+  candidates:
+    - key: statistics-module
+      title: statistics.fmean
+      kind: correct
+      rationale: Correct alternative using the statistics module.
+      expected_outcome: Passes all tests.
+      code: |
+        import csv
+        import io
+        import statistics
+
+
+        def column_stats(text, column):
+            reader = csv.DictReader(io.StringIO(text))
+            if column not in (reader.fieldnames or []):
+                raise KeyError(column)
+            vals = []
+            for row in reader:
+                cell = (row.get(column) or "").strip()
+                try:
+                    vals.append(float(cell))
+                except ValueError:
+                    pass
+            if not vals:
+                return {"count": 0, "min": None, "max": None, "mean": None}
+            return {"count": len(vals), "min": min(vals), "max": max(vals), "mean": statistics.fmean(vals)}
+    - key: blank-zero
+      title: Blank cells become 0
+      kind: edge_case_bug
+      rationale: Conflates missing data with zero.
+      expected_outcome: Fails blanks and no-values.
+      code: |
+        import csv
+        import io
+
+
+        def column_stats(text, column):
+            reader = csv.DictReader(io.StringIO(text))
+            if column not in (reader.fieldnames or []):
+                raise KeyError(column)
+            vals = []
+            for row in reader:
+                cell = row[column].strip()
+                if cell == "":
+                    vals.append(0.0)
+                    continue
+                try:
+                    vals.append(float(cell))
+                except ValueError:
+                    pass
+            if not vals:
+                return {"count": 0, "min": None, "max": None, "mean": None}
+            return {"count": len(vals), "min": min(vals), "max": max(vals), "mean": sum(vals) / len(vals)}
+    - key: silent-column
+      title: Unknown column gives empty stats
+      kind: poor_error_handling
+      rationale: Hides caller mistakes behind a valid-looking result.
+      expected_outcome: Fails unknown-column.
+      code: |
+        import csv
+        import io
+
+
+        def column_stats(text, column):
+            vals = []
+            for row in csv.DictReader(io.StringIO(text)):
+                try:
+                    vals.append(float(row.get(column) or ""))
+                except ValueError:
+                    continue
+            if not vals:
+                return {"count": 0, "min": None, "max": None, "mean": None}
+            return {"count": len(vals), "min": min(vals), "max": max(vals), "mean": sum(vals) / len(vals)}
+
+- id: TASK-077
+  slug: flatten-json
+  title: Flatten JSON to Dotted Keys
+  category: data_processing
+  subcategory: json
+  difficulty: medium
+  description: >-
+    Flatten a JSON object into a dict of dotted paths. List elements use their index
+    as the path segment. Empty dicts and empty lists are kept as values at their path.
+  input_spec: "obj: dict (parsed JSON)"
+  output_spec: "dict[str, Any]"
+  constraints:
+    - Empty containers are not dropped.
+    - Lists are descended into.
+  expected_behavior: Recursive (or stack-based) walk building path strings.
+  known_failure_patterns:
+    - id: drops-empty
+      description: Empty containers disappear from the output.
+    - id: lists-as-leaves
+      description: Not descending into lists.
+  invocation: {entry_point: flatten_json}
+  examples:
+    - args: [{a: {b: 1, c: [2, {d: 3}]}}]
+      expected: {"a.b": 1, "a.c.0": 2, "a.c.1.d": 3}
+  tests:
+    - id: empty-dict-value
+      args: [{a: {}, b: 1}]
+      expected: {a: {}, b: 1}
+      tags: [empty]
+      critical: true
+    - id: empty-list-value
+      args: [{x: []}]
+      expected: {x: []}
+      tags: [empty]
+    - id: empty
+      args: [{}]
+      expected: {}
+      tags: [empty]
+    - id: unicode-keys
+      args: [{"clé": {"值": null}}]
+      expected: {"clé.值": null}
+      tags: [unicode]
+  generated:
+    - named: nested_dict
+      params: {depth: 3, width: 3}
+      count: 15
+      seed: 77
+  reference: |
+    from typing import Any
+
+
+    def flatten_json(obj: dict) -> dict[str, Any]:
+        out: dict[str, Any] = {}
+
+        def walk(value: Any, path: str) -> None:
+            if isinstance(value, dict) and value:
+                for key, child in value.items():
+                    walk(child, f"{path}.{key}" if path else str(key))
+            elif isinstance(value, list) and value:
+                for index, child in enumerate(value):
+                    walk(child, f"{path}.{index}" if path else str(index))
+            elif path:
+                out[path] = value
+
+        walk(obj, "")
+        return out
+  candidates:
+    - key: stack
+      title: Explicit stack
+      kind: correct
+      rationale: Iterative version producing the same mapping.
+      expected_outcome: Passes all tests.
+      code: |
+        def flatten_json(obj):
+            out = {}
+            stack = [("", obj)]
+            order = []
+            while stack:
+                path, val = stack.pop()
+                if isinstance(val, dict) and val:
+                    items = list(val.items())
+                elif isinstance(val, list) and val:
+                    items = list(enumerate(val))
+                else:
+                    if path:
+                        order.append((path, val))
+                    continue
+                for k, v in reversed(items):
+                    stack.append((f"{path}.{k}" if path else str(k), v))
+            for path, val in order:
+                out[path] = val
+            return out
+    - key: drops-empty
+      title: Drops empty containers
+      kind: edge_case_bug
+      rationale: Only leaves that are scalars are emitted.
+      expected_outcome: Fails empty-dict-value and empty-list-value.
+      code: |
+        def flatten_json(obj, prefix=""):
+            out = {}
+            items = obj.items() if isinstance(obj, dict) else enumerate(obj)
+            for k, v in items:
+                key = f"{prefix}.{k}" if prefix else str(k)
+                if isinstance(v, (dict, list)):
+                    out.update(flatten_json(v, key))
+                else:
+                    out[key] = v
+            return out
+    - key: lists-as-leaves
+      title: Does not descend into lists
+      kind: incorrect_assumption
+      rationale: Treats lists as scalar values.
+      expected_outcome: Fails the example.
+      code: |
+        def flatten_json(obj, prefix=""):
+            out = {}
+            for k, v in obj.items():
+                key = f"{prefix}.{k}" if prefix else k
+                if isinstance(v, dict) and v:
+                    out.update(flatten_json(v, key))
+                else:
+                    out[key] = v
+            return out
+
+- id: TASK-078
+  slug: json-diff
+  title: Structural JSON Diff
+  category: data_processing
+  subcategory: json
+  difficulty: medium
+  description: >-
+    Compare two JSON objects. Return {"added": [...], "removed": [...], "changed": [...]}
+    with sorted dotted paths. Recurse into nested dicts only; other values (including
+    lists) are compared as a whole. Values of different JSON types are different
+    (1 vs true, 1 vs 1.0 are changes).
+  input_spec: "a: dict; b: dict"
+  output_spec: "dict of three sorted lists"
+  constraints:
+    - Type matters (true != 1).
+  expected_behavior: Recursive walk over the union of keys; compare type and value.
+  known_failure_patterns:
+    - id: shallow
+      description: Reporting the top-level key instead of the nested path.
+    - id: bool-equals-int
+      description: Python considers 1 == True.
+  invocation: {entry_point: json_diff}
+  examples:
+    - args: [{x: 1, y: {z: 2}}, {x: 1, y: {z: 3}, w: 0}]
+      expected: {added: [w], removed: [], changed: [y.z]}
+  tests:
+    - id: identical
+      args: [{a: [1, 2]}, {a: [1, 2]}]
+      expected: {added: [], removed: [], changed: []}
+      tags: [basic]
+    - id: nested-removed
+      args: [{p: {q: 1, r: 2}}, {p: {q: 1}}]
+      expected: {added: [], removed: [p.r], changed: []}
+      tags: [nested]
+      critical: true
+    - id: bool-vs-int
+      args: [{k: 1}, {k: true}]
+      expected: {added: [], removed: [], changed: [k]}
+      tags: [regression]
+      critical: true
+    - id: dict-to-scalar
+      args: [{k: {a: 1}}, {k: 5}]
+      expected: {added: [], removed: [], changed: [k]}
+      tags: [boundary]
+  reference: |
+    from typing import Any
+
+
+    def json_diff(a: dict, b: dict) -> dict[str, list[str]]:
+        result: dict[str, list[str]] = {"added": [], "removed": [], "changed": []}
+
+        def same(x: Any, y: Any) -> bool:
+            return type(x) is type(y) and x == y
+
+        def walk(x: dict, y: dict, prefix: str) -> None:
+            for key in x.keys() | y.keys():
+                path = f"{prefix}{key}"
+                if key not in y:
+                    result["removed"].append(path)
+                elif key not in x:
+                    result["added"].append(path)
+                elif isinstance(x[key], dict) and isinstance(y[key], dict):
+                    walk(x[key], y[key], path + ".")
+                elif not same(x[key], y[key]):
+                    result["changed"].append(path)
+
+        walk(a, b, "")
+        return {k: sorted(v) for k, v in result.items()}
+  candidates:
+    - key: recursive
+      title: Recursive comparison with type check
+      kind: correct
+      rationale: Correct alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        def json_diff(a, b, prefix=""):
+            out = {"added": [], "removed": [], "changed": []}
+            for k in sorted(set(a) | set(b)):
+                p = prefix + k
+                if k not in b:
+                    out["removed"].append(p)
+                elif k not in a:
+                    out["added"].append(p)
+                elif isinstance(a[k], dict) and isinstance(b[k], dict):
+                    sub = json_diff(a[k], b[k], p + ".")
+                    for kind in out:
+                        out[kind].extend(sub[kind])
+                elif type(a[k]) is not type(b[k]) or a[k] != b[k]:
+                    out["changed"].append(p)
+            return {k: sorted(v) for k, v in out.items()}
+    - key: shallow
+      title: Top-level comparison only
+      kind: incorrect_assumption
+      rationale: Reports the parent key instead of the nested path.
+      expected_outcome: Fails the example and nested-removed.
+      code: |
+        def json_diff(a, b):
+            return {
+                "added": sorted(k for k in b if k not in a),
+                "removed": sorted(k for k in a if k not in b),
+                "changed": sorted(k for k in a if k in b and (type(a[k]) is not type(b[k]) or a[k] != b[k])),
+            }
+    - key: plain-equality
+      title: Uses == only
+      kind: edge_case_bug
+      rationale: Python's numeric tower makes 1 == True.
+      expected_outcome: Fails bool-vs-int.
+      code: |
+        def json_diff(a, b, prefix=""):
+            out = {"added": [], "removed": [], "changed": []}
+            for k in set(a) | set(b):
+                p = prefix + k
+                if k not in b:
+                    out["removed"].append(p)
+                elif k not in a:
+                    out["added"].append(p)
+                elif isinstance(a[k], dict) and isinstance(b[k], dict):
+                    sub = json_diff(a[k], b[k], p + ".")
+                    for kind in out:
+                        out[kind] += sub[kind]
+                elif a[k] != b[k]:
+                    out["changed"].append(p)
+            return {k: sorted(v) for k, v in out.items()}
+
+- id: TASK-079
+  slug: json-lines-aggregate
+  title: Aggregate JSON Lines with Bad Records
+  category: data_processing
+  subcategory: json
+  difficulty: medium
+  description: >-
+    Each non-blank line should be a JSON object {"user": str, "amount": number}.
+    Return {"totals": {user: sum}, "invalid_lines": [1-based line numbers]}. A line is
+    invalid if it is not JSON, not an object, lacks a field, has a non-string user, or
+    an amount that is not an int/float (booleans are not numbers here).
+  input_spec: "text: str (JSON Lines)"
+  output_spec: "dict"
+  constraints:
+    - Blank lines are ignored but still count for numbering.
+  expected_behavior: json.loads per line inside try/except json.JSONDecodeError, then explicit type checks.
+  known_failure_patterns:
+    - id: crash-on-malformed
+      description: An unguarded json.loads aborts the whole aggregation.
+    - id: bool-amount
+      description: isinstance(True, int) lets booleans through.
+  invocation: {entry_point: aggregate_events}
+  comparison: {mode: float, rel_tol: 1.0e-9, abs_tol: 1.0e-9}
+  examples:
+    - args: ["{\"user\": \"a\", \"amount\": 2}\n{\"user\": \"b\", \"amount\": 1.5}\n{\"user\": \"a\", \"amount\": 3}\n"]
+      expected: {totals: {a: 5, b: 1.5}, invalid_lines: []}
+  tests:
+    - id: malformed
+      args: ["{\"user\": \"a\", \"amount\": 1}\nnot json\n{\"user\": \"a\", \"amount\": 1}\n"]
+      expected: {totals: {a: 2}, invalid_lines: [2]}
+      tags: [invalid]
+      critical: true
+    - id: bool-amount
+      args: ["{\"user\": \"a\", \"amount\": true}\n"]
+      expected: {totals: {}, invalid_lines: [1]}
+      tags: [regression]
+      critical: true
+    - id: wrong-shapes
+      args: ["[1, 2]\n\n{\"user\": 5, \"amount\": 1}\n{\"amount\": 1}\n{\"user\": \"z\", \"amount\": \"7\"}\n"]
+      expected: {totals: {}, invalid_lines: [1, 3, 4, 5]}
+      tags: [invalid]
+    - id: empty
+      args: [""]
+      expected: {totals: {}, invalid_lines: []}
+      tags: [empty]
+  reference: |
+    import json
+
+
+    def aggregate_events(text: str) -> dict:
+        totals: dict[str, float] = {}
+        invalid: list[int] = []
+        for number, line in enumerate(text.splitlines(), start=1):
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                invalid.append(number)
+                continue
+            if not isinstance(record, dict):
+                invalid.append(number)
+                continue
+            user, amount = record.get("user"), record.get("amount")
+            if not isinstance(user, str) or isinstance(amount, bool) or not isinstance(amount, (int, float)):
+                invalid.append(number)
+                continue
+            totals[user] = totals.get(user, 0) + amount
+        return {"totals": totals, "invalid_lines": invalid}
+  candidates:
+    - key: validate-helper
+      title: Validation helper function
+      kind: correct
+      rationale: Correct, with validation separated from aggregation.
+      expected_outcome: Passes all tests.
+      code: |
+        import json
+
+
+        def _parse(line):
+            try:
+                rec = json.loads(line)
+            except ValueError:
+                return None
+            if not isinstance(rec, dict):
+                return None
+            user, amount = rec.get("user"), rec.get("amount")
+            if type(user) is not str or type(amount) not in (int, float):
+                return None
+            return user, amount
+
+
+        def aggregate_events(text):
+            totals, bad = {}, []
+            for i, line in enumerate(text.splitlines(), 1):
+                if line.strip():
+                    parsed = _parse(line)
+                    if parsed is None:
+                        bad.append(i)
+                    else:
+                        totals[parsed[0]] = totals.get(parsed[0], 0) + parsed[1]
+            return {"totals": totals, "invalid_lines": bad}
+    - key: unguarded
+      title: No exception handling
+      kind: poor_error_handling
+      rationale: One malformed line aborts processing.
+      expected_outcome: JSONDecodeError on malformed.
+      code: |
+        import json
+
+
+        def aggregate_events(text):
+            totals, bad = {}, []
+            for i, line in enumerate(text.splitlines(), 1):
+                if not line.strip():
+                    continue
+                rec = json.loads(line)
+                if isinstance(rec, dict) and isinstance(rec.get("user"), str) and isinstance(rec.get("amount"), (int, float)) and not isinstance(rec.get("amount"), bool):
+                    totals[rec["user"]] = totals.get(rec["user"], 0) + rec["amount"]
+                else:
+                    bad.append(i)
+            return {"totals": totals, "invalid_lines": bad}
+    - key: bool-accepted
+      title: Accepts booleans as amounts
+      kind: edge_case_bug
+      rationale: Relies on isinstance(amount, (int, float)).
+      expected_outcome: Fails bool-amount.
+      code: |
+        import json
+
+
+        def aggregate_events(text):
+            totals, bad = {}, []
+            for i, line in enumerate(text.splitlines(), 1):
+                if not line.strip():
+                    continue
+                try:
+                    rec = json.loads(line)
+                except json.JSONDecodeError:
+                    bad.append(i)
+                    continue
+                if isinstance(rec, dict) and isinstance(rec.get("user"), str) and isinstance(rec.get("amount"), (int, float)):
+                    totals[rec["user"]] = totals.get(rec["user"], 0) + rec["amount"]
+                else:
+                    bad.append(i)
+            return {"totals": totals, "invalid_lines": bad}
+
+- id: TASK-080
+  slug: group-records
+  title: Group Records by Key
+  category: data_processing
+  subcategory: transformation
+  difficulty: easy
+  description: >-
+    Group a list of dict records by the value of `key`, preserving input order
+    within each group and the order in which groups first appear. Records without
+    the key go into the group None.
+  input_spec: "records: list[dict]; key: str"
+  output_spec: "dict mapping key value -> list of records"
+  constraints:
+    - Missing keys are grouped under None, not an error.
+  expected_behavior: Single pass with dict.setdefault / defaultdict.
+  known_failure_patterns:
+    - id: keyerror
+      description: record[key] raises KeyError for records without the key.
+    - id: quadratic
+      description: Scanning all records once per distinct key.
+  invocation: {entry_point: group_by}
+  examples:
+    - args: [[{t: a, v: 1}, {t: b, v: 2}, {t: a, v: 3}], "t"]
+      expected: {a: [{t: a, v: 1}, {t: a, v: 3}], b: [{t: b, v: 2}]}
+  tests:
+    - id: missing-key
+      args: [[{t: a}, {v: 9}], "t"]
+      expected: {__dict__: [[a, [{t: a}]], [null, [{v: 9}]]]}
+      tags: [boundary]
+      critical: true
+    - id: empty
+      args: [[], "t"]
+      expected: {}
+      tags: [empty]
+    - id: numeric-values
+      args: [[{n: 1}, {n: 2}, {n: 1}], "n"]
+      expected: {__dict__: [[1, [{n: 1}, {n: 1}]], [2, [{n: 2}]]]}
+      tags: [basic]
+  performance:
+    args: [{list: {of: {dict: {keys: {choice: [k]}, values: {int: [0, 50]}, len: [1, 1]}}, len: ["$n", "$n"]}}, {const: k}]
+  reference: |
+    from typing import Any
+
+
+    def group_by(records: list[dict], key: str) -> dict[Any, list[dict]]:
+        groups: dict[Any, list[dict]] = {}
+        for record in records:
+            groups.setdefault(record.get(key), []).append(record)
+        return groups
+  candidates:
+    - key: defaultdict
+      title: defaultdict(list)
+      kind: correct
+      rationale: Correct idiomatic version.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import defaultdict
+
+
+        def group_by(records, key):
+            out = defaultdict(list)
+            for r in records:
+                out[r.get(key)].append(r)
+            return dict(out)
+    - key: keyerror
+      title: Indexes the key directly
+      kind: poor_error_handling
+      rationale: Crashes on records missing the key.
+      expected_outcome: KeyError on missing-key.
+      code: |
+        def group_by(records, key):
+            out = {}
+            for r in records:
+                out.setdefault(r[key], []).append(r)
+            return out
+    - key: per-key-scan
+      title: Scan per distinct key
+      kind: inefficient
+      rationale: Correct but O(n * distinct keys).
+      expected_outcome: Passes all tests; slower growth.
+      code: |
+        def group_by(records, key):
+            keys = []
+            for r in records:
+                if r.get(key) not in keys:
+                    keys.append(r.get(key))
+            return {k: [r for r in records if r.get(key) == k and (k is not None or key not in r or r.get(key) is None)] for k in keys}
+
+- id: TASK-081
+  slug: normalize-us-phone
+  title: Normalise US Phone Numbers
+  category: data_processing
+  subcategory: transformation
+  difficulty: easy
+  description: >-
+    Normalise a US phone number to E.164 form "+1XXXXXXXXXX". Accept digits with
+    spaces, dots, dashes, parentheses and an optional leading "+1" or "1". Anything
+    else (letters, wrong digit count, a leading country code other than 1) raises
+    ValueError.
+  input_spec: "s: str"
+  output_spec: "str"
+  constraints:
+    - Letters are invalid, not ignored.
+  expected_behavior: Validate allowed characters, extract digits, check length and prefix.
+  known_failure_patterns:
+    - id: ignores-letters
+      description: Filtering digits silently accepts "555-CALL-NOW-1".
+    - id: any-11-digits
+      description: Accepting 11 digits that do not start with 1.
+  invocation: {entry_point: normalize_phone}
+  examples:
+    - args: ["(555) 123-4567"]
+      expected: "+15551234567"
+  tests:
+    - id: dots
+      args: ["555.123.4567"]
+      expected: "+15551234567"
+      tags: [basic]
+    - id: plus-one
+      args: ["+1 555 123 4567"]
+      expected: "+15551234567"
+      tags: [basic]
+    - id: leading-one
+      args: ["1-555-123-4567"]
+      expected: "+15551234567"
+      tags: [boundary]
+    - id: letters
+      args: ["555-CALL-12345"]
+      expect_error: ValueError
+      tags: [invalid]
+      critical: true
+    - id: bad-country
+      args: ["25551234567"]
+      expect_error: ValueError
+      tags: [invalid]
+      critical: true
+    - id: too-short
+      args: ["123-4567"]
+      expect_error: ValueError
+      tags: [invalid]
+  reference: |
+    import re
+
+    _ALLOWED = re.compile(r"^\+?[\d\s().-]+$")
+
+
+    def normalize_phone(s: str) -> str:
+        if not _ALLOWED.match(s):
+            raise ValueError("invalid characters")
+        digits = re.sub(r"\D", "", s)
+        if len(digits) == 11 and digits.startswith("1"):
+            digits = digits[1:]
+        if len(digits) != 10:
+            raise ValueError("expected 10 digits")
+        return "+1" + digits
+  candidates:
+    - key: regex-groups
+      title: Single regular expression
+      kind: correct
+      rationale: Correct strict pattern.
+      expected_outcome: Passes all tests.
+      code: |
+        import re
+
+        PATTERN = re.compile(r"^(?:\+?1[\s.-]?)?\(?(\d{3})\)?[\s.-]?(\d{3})[\s.-]?(\d{4})$")
+
+
+        def normalize_phone(s):
+            m = PATTERN.match(s.strip())
+            if not m:
+                raise ValueError("not a US phone number")
+            return "+1" + "".join(m.groups())
+    - key: digits-only
+      title: Keeps digits, ignores the rest
+      kind: poor_error_handling
+      rationale: Accepts garbage input that happens to contain 10 digits.
+      expected_outcome: Fails letters and bad-country.
+      code: |
+        def normalize_phone(s):
+            digits = "".join(c for c in s if c.isdigit())
+            if len(digits) == 11:
+                digits = digits[1:]
+            if len(digits) != 10:
+                raise ValueError("bad length")
+            return "+1" + digits
+
+- id: TASK-082
+  slug: latest-record-per-id
+  title: Keep the Latest Record per ID
+  category: data_processing
+  subcategory: transformation
+  difficulty: easy
+  description: >-
+    Records are {"id", "ts", "value"}. Keep, for each id, the record with the largest
+    ts; on equal ts keep the one appearing later in the input. Return the kept
+    records sorted by id.
+  input_spec: "records: list[dict]"
+  output_spec: "list[dict] sorted by id"
+  constraints:
+    - Ties on ts favour the later record.
+  expected_behavior: Single pass with >= comparison, then sort.
+  known_failure_patterns:
+    - id: first-wins
+      description: Keeping the first record seen.
+    - id: strict-tie
+      description: Using > keeps the earlier record on ties.
+  invocation: {entry_point: latest_by_id}
+  examples:
+    - args: [[{id: 1, ts: 5, value: a}, {id: 1, ts: 9, value: b}, {id: 0, ts: 1, value: c}]]
+      expected: [{id: 0, ts: 1, value: c}, {id: 1, ts: 9, value: b}]
+  tests:
+    - id: tie
+      args: [[{id: 2, ts: 3, value: old}, {id: 2, ts: 3, value: new}]]
+      expected: [{id: 2, ts: 3, value: new}]
+      tags: [duplicates]
+      critical: true
+    - id: out-of-order
+      args: [[{id: 1, ts: 9, value: x}, {id: 1, ts: 2, value: y}]]
+      expected: [{id: 1, ts: 9, value: x}]
+      tags: [ordering]
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+  reference: |
+    def latest_by_id(records: list[dict]) -> list[dict]:
+        best: dict = {}
+        for record in records:
+            current = best.get(record["id"])
+            if current is None or record["ts"] >= current["ts"]:
+                best[record["id"]] = record
+        return [best[key] for key in sorted(best)]
+  candidates:
+    - key: sort-then-dict
+      title: Stable sort by ts then overwrite
+      kind: correct
+      rationale: Relies on stable sorting so later equal-ts records overwrite earlier ones.
+      expected_outcome: Passes all tests.
+      code: |
+        def latest_by_id(records):
+            latest = {}
+            for r in sorted(records, key=lambda r: r["ts"]):
+                latest[r["id"]] = r
+            return [latest[k] for k in sorted(latest)]
+    - key: strict-greater
+      title: Strict comparison on ts
+      kind: edge_case_bug
+      rationale: Ties keep the earlier record.
+      expected_outcome: Fails tie.
+      code: |
+        def latest_by_id(records):
+            best = {}
+            for r in records:
+                if r["id"] not in best or r["ts"] > best[r["id"]]["ts"]:
+                    best[r["id"]] = r
+            return sorted(best.values(), key=lambda r: r["id"])
+    - key: first-wins
+      title: setdefault keeps the first record
+      kind: incorrect_assumption
+      rationale: Assumes input is newest-first.
+      expected_outcome: Fails the example and tie.
+      code: |
+        def latest_by_id(records):
+            seen = {}
+            for r in records:
+                seen.setdefault(r["id"], r)
+            return [seen[k] for k in sorted(seen)]
+
+- id: TASK-083
+  slug: deep-merge
+  title: Deep Merge Dictionaries
+  category: data_processing
+  subcategory: nested_data
+  difficulty: medium
+  description: >-
+    Return a new dict merging b into a: when both values are dicts they are merged
+    recursively, otherwise b's value wins. Neither input may be modified. The driver
+    returns [merged, a_unchanged].
+  input_spec: "a: dict; b: dict"
+  output_spec: "[merged dict, bool]"
+  constraints:
+    - Inputs must not be mutated.
+  expected_behavior: Recursive merge that copies a at every level it changes.
+  known_failure_patterns:
+    - id: shallow-update
+      description: dict.update replaces nested dicts instead of merging.
+    - id: mutates-input
+      description: Merging into a in place.
+  invocation:
+    kind: custom
+    entry_point: deep_merge
+    driver_code: |
+      import copy
+
+
+      def drive(module, a, b):
+          original = copy.deepcopy(a)
+          merged = module.deep_merge(a, b)
+          return [merged, a == original]
+  examples:
+    - args: [{x: {y: 1}}, {x: {z: 2}}]
+      expected: [{x: {y: 1, z: 2}}, true]
+  tests:
+    - id: scalar-wins
+      args: [{x: {y: 1}}, {x: 5}]
+      expected: [{x: 5}, true]
+      tags: [basic]
+    - id: deep
+      args: [{a: {b: {c: 1, d: 2}}}, {a: {b: {d: 3}}, e: 4}]
+      expected: [{a: {b: {c: 1, d: 3}}, e: 4}, true]
+      tags: [nested]
+      critical: true
+    - id: empty
+      args: [{}, {}]
+      expected: [{}, true]
+      tags: [empty]
+  generated:
+    - named: nested_dict
+      params: {depth: 3, width: 3}
+      count: 1
+      seed: 83
+      tags: [nested]
+      description: Merge of a random nested dict with itself.
+  reference: |
+    from typing import Any
+
+
+    def deep_merge(a: dict, b: dict) -> dict:
+        result: dict[Any, Any] = dict(a)
+        for key, value in b.items():
+            if isinstance(result.get(key), dict) and isinstance(value, dict):
+                result[key] = deep_merge(result[key], value)
+            else:
+                result[key] = value
+        return result
+  candidates:
+    - key: copy-recursive
+      title: copy.deepcopy then merge
+      kind: correct
+      rationale: Correct; copies more than necessary but never mutates inputs.
+      expected_outcome: Passes all tests.
+      code: |
+        import copy
+
+
+        def deep_merge(a, b):
+            out = copy.deepcopy(a)
+
+            def merge(dst, src):
+                for k, v in src.items():
+                    if isinstance(dst.get(k), dict) and isinstance(v, dict):
+                        merge(dst[k], v)
+                    else:
+                        dst[k] = copy.deepcopy(v)
+
+            merge(out, b)
+            return out
+    - key: shallow
+      title: dict.update
+      kind: incorrect_assumption
+      rationale: Shallow merge replaces nested dicts.
+      expected_outcome: Fails the example and deep.
+      code: |
+        def deep_merge(a, b):
+            out = dict(a)
+            out.update(b)
+            return out
+    - key: in-place
+      title: Merges into a
+      kind: edge_case_bug
+      rationale: Correct result, but mutates the caller's data.
+      expected_outcome: Fails tests where a changes (a_unchanged is False).
+      code: |
+        def deep_merge(a, b):
+            for k, v in b.items():
+                if isinstance(a.get(k), dict) and isinstance(v, dict):
+                    deep_merge(a[k], v)
+                else:
+                    a[k] = v
+            return a
+
+- id: TASK-084
+  slug: nesting-depth
+  title: Nesting Depth of a JSON Value
+  category: data_processing
+  subcategory: nested_data
+  difficulty: easy
+  description: >-
+    Return the container nesting depth: scalars (including strings) have depth 0,
+    an empty list or dict has depth 1, and a container's depth is 1 + the maximum
+    depth of its values.
+  input_spec: "value: any JSON value"
+  output_spec: "int"
+  constraints:
+    - Strings are scalars.
+    - Dict values (not keys) are inspected.
+  expected_behavior: Recursion or an explicit stack over lists and dict values.
+  known_failure_patterns:
+    - id: lists-only
+      description: Ignoring dicts.
+    - id: strings-as-containers
+      description: Iterating strings recurses forever.
+  invocation: {entry_point: nesting_depth}
+  examples:
+    - args: [[1, [2, [3]]]]
+      expected: 3
+  tests:
+    - id: scalar
+      args: ["text"]
+      expected: 0
+      tags: [boundary]
+      critical: true
+    - id: empty-list
+      args: [[]]
+      expected: 1
+      tags: [empty]
+    - id: dicts
+      args: [{a: [1], b: {c: {}}}]
+      expected: 3
+      tags: [nested]
+      critical: true
+    - id: null
+      args: [null]
+      expected: 0
+      tags: [boundary]
+  generated:
+    - named: nested_dict
+      params: {depth: 4, width: 3}
+      count: 15
+      seed: 84
+  reference: |
+    from typing import Any
+
+
+    def nesting_depth(value: Any) -> int:
+        if isinstance(value, dict):
+            return 1 + max((nesting_depth(v) for v in value.values()), default=0)
+        if isinstance(value, list):
+            return 1 + max((nesting_depth(v) for v in value), default=0)
+        return 0
+  candidates:
+    - key: stack
+      title: Explicit stack
+      kind: correct
+      rationale: Iterative equivalent.
+      expected_outcome: Passes all tests.
+      code: |
+        def nesting_depth(value):
+            best = 0
+            stack = [(value, 0)]
+            while stack:
+                v, d = stack.pop()
+                if isinstance(v, (list, dict)):
+                    best = max(best, d + 1)
+                    children = v.values() if isinstance(v, dict) else v
+                    stack.extend((c, d + 1) for c in children)
+            return best
+    - key: lists-only
+      title: Only lists count
+      kind: incorrect_assumption
+      rationale: Forgets dicts.
+      expected_outcome: Fails dicts and generated nested dicts.
+      code: |
+        def nesting_depth(value):
+            if isinstance(value, list):
+                return 1 + max((nesting_depth(v) for v in value), default=0)
+            return 0
+    - key: any-iterable
+      title: Treats strings as containers
+      kind: edge_case_bug
+      rationale: Generic iterable check includes str.
+      expected_outcome: RecursionError on scalar.
+      code: |
+        def nesting_depth(value):
+            if isinstance(value, dict):
+                value = list(value.values())
+            try:
+                items = list(iter(value))
+            except TypeError:
+                return 0
+            return 1 + max((nesting_depth(v) for v in items), default=0)
+
+- id: TASK-085
+  slug: find-value-paths
+  title: Find All Paths to a Value
+  category: data_processing
+  subcategory: nested_data
+  difficulty: medium
+  description: >-
+    Return every path (list of dict keys / list indices) at which `target` occurs in
+    a nested structure. Equality requires the same type (True is not 1). The path to
+    the root itself is []. Order of paths does not matter.
+  input_spec: "obj: nested dict/list; target: scalar"
+  output_spec: "list of paths"
+  constraints:
+    - bool and int are distinct.
+    - All occurrences are reported.
+  expected_behavior: Depth-first walk collecting paths; compare type and value.
+  known_failure_patterns:
+    - id: numeric-tower
+      description: Using == alone matches True with 1.
+    - id: first-only
+      description: Returning after the first match.
+  invocation: {entry_point: find_paths}
+  comparison: {mode: unordered}
+  examples:
+    - args: [{a: 1, b: [1, {c: 1}]}, 1]
+      expected: [[a], [b, 0], [b, 1, c]]
+  tests:
+    - id: absent
+      args: [{a: 2}, 1]
+      expected: []
+      tags: [empty]
+    - id: bool-vs-int
+      args: [{a: true, b: 1}, 1]
+      expected: [[b]]
+      tags: [regression]
+      critical: true
+    - id: root
+      args: ["x", "x"]
+      expected: [[]]
+      tags: [boundary]
+    - id: multiple
+      args: [[[0, 0], 0], 0]
+      expected: [[0, 0], [0, 1], [1]]
+      tags: [duplicates]
+      critical: true
+  reference: |
+    from typing import Any
+
+
+    def find_paths(obj: Any, target: Any) -> list[list]:
+        found: list[list] = []
+
+        def walk(value: Any, path: list) -> None:
+            if type(value) is type(target) and value == target:
+                found.append(path)
+            if isinstance(value, dict):
+                for key, child in value.items():
+                    walk(child, [*path, key])
+            elif isinstance(value, list):
+                for index, child in enumerate(value):
+                    walk(child, [*path, index])
+
+        walk(obj, [])
+        return found
+  candidates:
+    - key: generator
+      title: Recursive generator
+      kind: correct
+      rationale: Correct generator-based walk.
+      expected_outcome: Passes all tests.
+      code: |
+        def _walk(v, path, target):
+            if type(v) is type(target) and v == target:
+                yield list(path)
+            children = v.items() if isinstance(v, dict) else enumerate(v) if isinstance(v, list) else ()
+            for k, c in children:
+                yield from _walk(c, path + [k], target)
+
+
+        def find_paths(obj, target):
+            return list(_walk(obj, [], target))
+    - key: equality-only
+      title: Plain equality
+      kind: edge_case_bug
+      rationale: True == 1 in Python.
+      expected_outcome: Fails bool-vs-int.
+      code: |
+        def find_paths(obj, target, path=None):
+            path = path or []
+            out = [path] if obj == target else []
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    out += find_paths(v, target, path + [k])
+            elif isinstance(obj, list):
+                for i, v in enumerate(obj):
+                    out += find_paths(v, target, path + [i])
+            return out
+    - key: first-only
+      title: Stops at first match
+      kind: incorrect_assumption
+      rationale: Returns a single path.
+      expected_outcome: Fails the example and multiple.
+      code: |
+        def find_paths(obj, target):
+            stack = [(obj, [])]
+            while stack:
+                v, p = stack.pop()
+                if type(v) is type(target) and v == target:
+                    return [p]
+                if isinstance(v, dict):
+                    stack.extend((c, p + [k]) for k, c in v.items())
+                elif isinstance(v, list):
+                    stack.extend((c, p + [i]) for i, c in enumerate(v))
+            return []
+
+- id: TASK-086
+  slug: caseless-equal
+  title: Unicode Caseless Equality
+  category: data_processing
+  subcategory: unicode
+  difficulty: medium
+  description: >-
+    Return True if two strings are equal ignoring case, using Unicode
+    canonical-compatibility normalisation: compare
+    NFKC(casefold(NFKC(a))) == NFKC(casefold(NFKC(b))).
+  input_spec: "a: str; b: str"
+  output_spec: "bool"
+  constraints:
+    - "German sharp s: 'Straße' equals 'STRASSE'."
+    - Composed and decomposed accents are equal.
+  expected_behavior: unicodedata.normalize('NFKC', ...) around str.casefold.
+  known_failure_patterns:
+    - id: lower
+      description: str.lower does not map ß to ss.
+    - id: no-normalisation
+      description: "'é' (U+00E9) differs from 'e' + U+0301 without normalisation."
+  invocation: {entry_point: caseless_equal}
+  examples:
+    - args: ["Hello", "hELLO"]
+      expected: true
+  tests:
+    - id: sharp-s
+      args: ["Straße", "STRASSE"]
+      expected: true
+      tags: [unicode, regression]
+      critical: true
+    - id: combining
+      args: ["café", "CAFÉ"]
+      expected: true
+      tags: [unicode]
+      critical: true
+    - id: ligature
+      args: ["ﬁle", "FILE"]
+      expected: true
+      tags: [unicode]
+    - id: different
+      args: ["a", "b"]
+      expected: false
+      tags: [basic]
+    - id: empty
+      args: ["", ""]
+      expected: true
+      tags: [empty]
+  reference: |
+    import unicodedata
+
+
+    def _key(text: str) -> str:
+        return unicodedata.normalize("NFKC", unicodedata.normalize("NFKC", text).casefold())
+
+
+    def caseless_equal(a: str, b: str) -> bool:
+        return _key(a) == _key(b)
+  candidates:
+    - key: nfkd-casefold
+      title: NFKD + casefold
+      kind: correct
+      rationale: Equivalent compatibility normalisation in decomposed form.
+      expected_outcome: Passes all tests.
+      code: |
+        import unicodedata
+
+
+        def caseless_equal(a, b):
+            def k(s):
+                return unicodedata.normalize("NFKD", unicodedata.normalize("NFKD", s).casefold())
+            return k(a) == k(b)
+    - key: lower
+      title: str.lower comparison
+      kind: incorrect_assumption
+      rationale: ASCII-centric case handling.
+      expected_outcome: Fails sharp-s, combining and ligature.
+      code: |
+        def caseless_equal(a, b):
+            return a.lower() == b.lower()
+    - key: casefold-only
+      title: casefold without normalisation
+      kind: edge_case_bug
+      rationale: Handles ß but not combining sequences or ligatures.
+      expected_outcome: Fails combining.
+      code: |
+        def caseless_equal(a, b):
+            return a.casefold() == b.casefold()
+
+- id: TASK-087
+  slug: visible-length
+  title: Visible Character Count
+  category: data_processing
+  subcategory: unicode
+  difficulty: medium
+  description: >-
+    Count code points excluding combining marks (unicodedata.combining(c) != 0),
+    the zero-width joiner U+200D and variation selector-16 U+FE0F.
+  input_spec: "s: str"
+  output_spec: "int"
+  constraints:
+    - Not every accented letter has a precomposed form.
+  expected_behavior: Filter code points with unicodedata.combining and the two explicit exclusions.
+  known_failure_patterns:
+    - id: len
+      description: len() counts combining marks.
+    - id: nfc-then-len
+      description: NFC only helps when a precomposed character exists.
+  invocation: {entry_point: visible_length}
+  examples:
+    - args: ["café"]
+      expected: 4
+  tests:
+    - id: no-precomposed
+      args: ["q́"]
+      expected: 1
+      tags: [unicode, regression]
+      critical: true
+    - id: zwj
+      args: ["a‍b"]
+      expected: 2
+      tags: [unicode]
+    - id: vs16
+      args: ["❤️"]
+      expected: 1
+      tags: [unicode]
+    - id: empty
+      args: [""]
+      expected: 0
+      tags: [empty]
+    - id: plain
+      args: ["hello"]
+      expected: 5
+      tags: [basic]
+  generated:
+    - args: [{str: {alphabet: unicode, len: [0, 12]}}]
+      count: 20
+      seed: 87
+  reference: |
+    import unicodedata
+
+    _IGNORED = {"‍", "️"}
+
+
+    def visible_length(s: str) -> int:
+        return sum(1 for ch in s if ch not in _IGNORED and unicodedata.combining(ch) == 0)
+  candidates:
+    - key: filter
+      title: Filter with a comprehension
+      kind: correct
+      rationale: Correct equivalent.
+      expected_outcome: Passes all tests.
+      code: |
+        from unicodedata import combining
+
+
+        def visible_length(s):
+            return len([c for c in s if not combining(c) and c not in "‍️"])
+    - key: len
+      title: len()
+      kind: incorrect_assumption
+      rationale: Equates code points with visible characters.
+      expected_outcome: Fails the example and every test with marks.
+      code: |
+        def visible_length(s):
+            return len(s)
+    - key: nfc
+      title: NFC then len()
+      kind: edge_case_bug
+      rationale: Works only when a precomposed character exists.
+      expected_outcome: Fails no-precomposed, zwj and vs16.
+      code: |
+        import unicodedata
+
+
+        def visible_length(s):
+            return len(unicodedata.normalize("NFC", s))
+
+- id: TASK-088
+  slug: slugify
+  title: ASCII Slugify
+  category: data_processing
+  subcategory: unicode
+  difficulty: easy
+  description: >-
+    Convert text to a URL slug: NFKD-normalise, drop combining marks, lower-case,
+    keep [a-z0-9], replace every other run of characters with a single "-", and
+    strip leading/trailing "-".
+  input_spec: "text: str"
+  output_spec: "str"
+  constraints:
+    - Accented Latin letters keep their base letter.
+    - Runs of separators collapse to one dash.
+  expected_behavior: unicodedata + a regular expression substitution.
+  known_failure_patterns:
+    - id: drops-accented
+      description: Removing non-ASCII letters instead of stripping their accents.
+    - id: no-collapse
+      description: Producing repeated dashes.
+  invocation: {entry_point: slugify}
+  examples:
+    - args: ["Héllo, Wörld!"]
+      expected: "hello-world"
+  tests:
+    - id: spaces
+      args: ["  multiple   spaces "]
+      expected: "multiple-spaces"
+      tags: [whitespace]
+      critical: true
+    - id: accents
+      args: ["Crème Brûlée"]
+      expected: "creme-brulee"
+      tags: [unicode]
+      critical: true
+    - id: non-latin
+      args: ["日本語"]
+      expected: ""
+      tags: [unicode]
+    - id: dashes
+      args: ["a--b"]
+      expected: "a-b"
+      tags: [boundary]
+    - id: empty
+      args: [""]
+      expected: ""
+      tags: [empty]
+  generated:
+    - args: [{str: {alphabet: unicode, len: [0, 15]}}]
+      count: 20
+      seed: 88
+  reference: |
+    import re
+    import unicodedata
+
+
+    def slugify(text: str) -> str:
+        decomposed = unicodedata.normalize("NFKD", text)
+        stripped = "".join(c for c in decomposed if not unicodedata.combining(c)).lower()
+        return re.sub(r"[^a-z0-9]+", "-", stripped).strip("-")
+  candidates:
+    - key: word-loop
+      title: Character loop collecting words
+      kind: correct
+      rationale: Builds words explicitly instead of using a regular expression.
+      expected_outcome: Passes all tests.
+      code: |
+        import unicodedata
+
+
+        def slugify(text):
+            words, current = [], []
+            for ch in unicodedata.normalize("NFKD", text):
+                if unicodedata.combining(ch):
+                    continue
+                for c in ch.lower():
+                    if "a" <= c <= "z" or "0" <= c <= "9":
+                        current.append(c)
+                    elif current:
+                        words.append("".join(current))
+                        current = []
+            if current:
+                words.append("".join(current))
+            return "-".join(words)
+    - key: ascii-encode
+      title: encode('ascii', 'ignore')
+      kind: edge_case_bug
+      rationale: >-
+        Popular recipe. Letters without a decomposition (o-slash, ligatures) are deleted
+        instead of acting as separators, silently merging words.
+      expected_outcome: Fails generated inputs containing such letters.
+      code: |
+        import re
+        import unicodedata
+
+
+        def slugify(text):
+            ascii_text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode("ascii")
+            return re.sub(r"[^a-z0-9]+", "-", ascii_text.lower()).strip("-")
+    - key: no-decompose
+      title: No accent stripping
+      kind: edge_case_bug
+      rationale: Accented letters become separators.
+      expected_outcome: Fails the example and accents.
+      code: |
+        import re
+
+
+        def slugify(text):
+            return re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-")
+    - key: no-collapse
+      title: One dash per character
+      kind: edge_case_bug
+      rationale: Replaces each separator character individually.
+      expected_outcome: Fails the example, spaces and dashes.
+      code: |
+        import unicodedata
+
+
+        def slugify(text):
+            t = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+            return "".join(c if c.isalnum() else "-" for c in t).strip("-")

@@ -90,7 +90,13 @@ def cmd_dataset_verify(args: argparse.Namespace) -> int:
             passed, total = ev.counts.get("passed", 0), ev.counts.get("total", 0)
             failing = [t for t in ev.tests if t.status != "passed"]
             flawed = cand.kind in FLAWED_KINDS
-            ok = bool(failing) if flawed else not failing
+            if flawed:
+                ok = bool(failing)
+            elif cand.kind == "inefficient":
+                # Inefficient candidates must never be wrong; they may run out of time.
+                ok = all(t.status == "timeout" for t in failing)
+            else:
+                ok = not failing
             first = f"{failing[0].test_id}: {failing[0].status} {failing[0].reason or ''}"[:110] if failing else ""
             lines.append(f"{'ok ' if ok else 'BAD'} {spec.id} {cand.key:22s} {cand.kind:22s} {passed}/{total} {first}")
             if not ok:

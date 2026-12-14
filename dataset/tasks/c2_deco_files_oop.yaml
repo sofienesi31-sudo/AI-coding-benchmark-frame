@@ -1,0 +1,1155 @@
+# Category C - Python fundamentals: decorators, exception handling, file processing,
+# object-oriented programming. Synthetic material.
+
+- id: TASK-065
+  slug: retry-decorator
+  title: Retry Decorator
+  category: python_fundamentals
+  subcategory: decorators
+  difficulty: medium
+  description: >-
+    `retry(times, exceptions=(Exception,))` returns a decorator that calls the
+    function up to `times` attempts in total, retrying only when one of
+    `exceptions` is raised. After the last failed attempt the exception propagates.
+    Other exception types propagate immediately. times < 1 raises ValueError when
+    the decorator is created.
+  input_spec: "Driver: times, number of initial failures, exception type name raised by the wrapped function."
+  output_spec: "[result or 'raised <Type>', number of calls made]"
+  constraints:
+    - times counts attempts, not retries.
+    - The final exception is re-raised, not swallowed.
+  expected_behavior: Loop over attempts, catch only the configured exceptions, re-raise on the last attempt.
+  known_failure_patterns:
+    - id: swallows-final
+      description: Returning None after the last failure.
+    - id: catches-everything
+      description: Ignoring the `exceptions` argument.
+    - id: off-by-one
+      description: Making times + 1 attempts.
+  invocation:
+    kind: custom
+    entry_point: retry
+    driver_code: |
+      ERRORS = {"ValueError": ValueError, "KeyError": KeyError}
+
+
+      def drive(module, times, failures, error_name):
+          calls = {"n": 0}
+
+          @module.retry(times, exceptions=(ValueError,))
+          def flaky():
+              calls["n"] += 1
+              if calls["n"] <= failures:
+                  raise ERRORS[error_name]("boom")
+              return "ok"
+
+          try:
+              result = flaky()
+          except Exception as exc:
+              result = "raised " + type(exc).__name__
+          return [result, calls["n"]]
+  examples:
+    - args: [3, 2, "ValueError"]
+      expected: ["ok", 3]
+  tests:
+    - id: all-attempts-fail
+      args: [3, 3, "ValueError"]
+      expected: ["raised ValueError", 3]
+      tags: [boundary]
+      critical: true
+    - id: other-exception
+      args: [3, 1, "KeyError"]
+      expected: ["raised KeyError", 1]
+      tags: [regression]
+      critical: true
+    - id: first-try
+      args: [1, 0, "ValueError"]
+      expected: ["ok", 1]
+      tags: [basic]
+    - id: invalid-times
+      args: [0, 0, "ValueError"]
+      expect_error: ValueError
+      tags: [invalid]
+  reference: |
+    import functools
+    from collections.abc import Callable
+    from typing import Any
+
+
+    def retry(
+        times: int, exceptions: tuple[type[BaseException], ...] = (Exception,)
+    ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
+        if times < 1:
+            raise ValueError("times must be >= 1")
+
+        def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
+            @functools.wraps(func)
+            def wrapper(*args: Any, **kwargs: Any) -> Any:
+                for attempt in range(1, times + 1):
+                    try:
+                        return func(*args, **kwargs)
+                    except exceptions:
+                        if attempt == times:
+                            raise
+                raise AssertionError("unreachable")
+
+            return wrapper
+
+        return decorator
+  candidates:
+    - key: last-error
+      title: Remembers the last error
+      kind: correct
+      rationale: Correct variant that re-raises the stored exception.
+      expected_outcome: Passes all tests.
+      code: |
+        import functools
+
+
+        def retry(times, exceptions=(Exception,)):
+            if times < 1:
+                raise ValueError("times must be at least 1")
+
+            def deco(fn):
+                @functools.wraps(fn)
+                def inner(*a, **kw):
+                    last = None
+                    for _ in range(times):
+                        try:
+                            return fn(*a, **kw)
+                        except exceptions as e:
+                            last = e
+                    raise last
+                return inner
+            return deco
+    - key: swallow
+      title: Swallows the final failure
+      kind: poor_error_handling
+      rationale: Returns None after exhausting retries, hiding the error.
+      expected_outcome: Fails all-attempts-fail.
+      code: |
+        def retry(times, exceptions=(Exception,)):
+            if times < 1:
+                raise ValueError("times must be at least 1")
+
+            def deco(fn):
+                def inner(*a, **kw):
+                    for _ in range(times):
+                        try:
+                            return fn(*a, **kw)
+                        except exceptions:
+                            pass
+                    return None
+                return inner
+            return deco
+    - key: catch-all
+      title: Retries every exception
+      kind: incorrect_assumption
+      rationale: Ignores the exceptions argument.
+      expected_outcome: Fails other-exception (3 calls instead of 1).
+      code: |
+        def retry(times, exceptions=(Exception,)):
+            if times < 1:
+                raise ValueError("times must be at least 1")
+
+            def deco(fn):
+                def inner(*a, **kw):
+                    for i in range(times):
+                        try:
+                            return fn(*a, **kw)
+                        except Exception:
+                            if i == times - 1:
+                                raise
+                return inner
+            return deco
+
+- id: TASK-066
+  slug: memoize-decorator
+  title: Memoize Decorator
+  category: python_fundamentals
+  subcategory: decorators
+  difficulty: medium
+  description: >-
+    `memoize` caches results by positional and keyword arguments (keyword order must
+    not matter) and preserves the wrapped function's __name__ and __doc__.
+  input_spec: "calls: list of [args, kwargs] for a wrapped function add(a, b=0)"
+  output_spec: "[results, underlying call count, __name__, __doc__]"
+  constraints:
+    - Different keyword values are different cache entries.
+    - functools.wraps (or equivalent) metadata is required.
+  expected_behavior: Key on (args, frozenset(kwargs.items())) and use functools.wraps.
+  known_failure_patterns:
+    - id: ignores-kwargs
+      description: Caching on positional args only returns stale results.
+    - id: no-wraps
+      description: Losing __name__/__doc__.
+  invocation:
+    kind: custom
+    entry_point: memoize
+    driver_code: |
+      def drive(module, calls):
+          count = {"n": 0}
+
+          @module.memoize
+          def add(a, b=0):
+              """Add two numbers."""
+              count["n"] += 1
+              return a + b
+
+          results = [add(*args, **kwargs) for args, kwargs in calls]
+          return [results, count["n"], add.__name__, add.__doc__]
+  examples:
+    - args: [[[[1, 2], {}], [[1, 2], {}]]]
+      expected: [[3, 3], 1, "add", "Add two numbers."]
+  tests:
+    - id: kwargs-distinct
+      args: [[[[1], {"b": 2}], [[1], {"b": 3}]]]
+      expected: [[3, 4], 2, "add", "Add two numbers."]
+      tags: [regression]
+      critical: true
+    - id: kwargs-repeat
+      args: [[[[1], {"b": 2}], [[1], {"b": 2}], [[2], {}]]]
+      expected: [[3, 3, 2], 2, "add", "Add two numbers."]
+      tags: [basic]
+    - id: no-calls
+      args: [[]]
+      expected: [[], 0, "add", "Add two numbers."]
+      tags: [empty]
+  reference: |
+    import functools
+    from collections.abc import Callable
+    from typing import Any
+
+
+    def memoize(func: Callable[..., Any]) -> Callable[..., Any]:
+        cache: dict[Any, Any] = {}
+
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            key = (args, frozenset(kwargs.items()))
+            if key not in cache:
+                cache[key] = func(*args, **kwargs)
+            return cache[key]
+
+        return wrapper
+  candidates:
+    - key: lru-cache
+      title: functools.lru_cache
+      kind: correct
+      rationale: Standard library cache already keys on kwargs and preserves metadata.
+      expected_outcome: Passes all tests.
+      code: |
+        import functools
+
+
+        def memoize(func):
+            return functools.lru_cache(maxsize=None)(func)
+    - key: args-only
+      title: Keys on positional arguments only
+      kind: edge_case_bug
+      rationale: Returns stale results for different keyword arguments.
+      expected_outcome: Fails kwargs-distinct.
+      code: |
+        import functools
+
+
+        def memoize(func):
+            cache = {}
+
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                if args not in cache:
+                    cache[args] = func(*args, **kwargs)
+                return cache[args]
+            return wrapper
+    - key: no-wraps
+      title: Missing functools.wraps
+      kind: edge_case_bug
+      rationale: Correct caching, but metadata is lost.
+      expected_outcome: Fails every test (name and doc differ).
+      code: |
+        def memoize(func):
+            cache = {}
+
+            def wrapper(*args, **kwargs):
+                key = (args, tuple(sorted(kwargs.items())))
+                if key not in cache:
+                    cache[key] = func(*args, **kwargs)
+                return cache[key]
+            return wrapper
+
+- id: TASK-067
+  slug: validate-types-decorator
+  title: Type-Checking Decorator
+  category: python_fundamentals
+  subcategory: decorators
+  difficulty: hard
+  description: >-
+    `validate_types` checks positional and keyword arguments against the wrapped
+    function's annotations (int, str, float) and raises TypeError on mismatch. bool
+    is not accepted where int is annotated. Arguments without annotations are not checked.
+  input_spec: "Driver wraps f(a: int, b: str = 'x', *, c: float = 1.0) and calls it with args/kwargs."
+  output_spec: "f's result, or the string 'TypeError'"
+  constraints:
+    - Keyword arguments are checked too.
+    - bool must be rejected for int.
+  expected_behavior: inspect.signature(...).bind, then check each bound argument.
+  known_failure_patterns:
+    - id: positional-only-check
+      description: Ignoring keyword arguments.
+    - id: bool-is-int
+      description: isinstance(True, int) is True.
+  invocation:
+    kind: custom
+    entry_point: validate_types
+    driver_code: |
+      def drive(module, args, kwargs):
+          @module.validate_types
+          def f(a: int, b: str = "x", *, c: float = 1.0) -> str:
+              return f"{a}-{b}-{c}"
+
+          try:
+              return f(*args, **kwargs)
+          except TypeError:
+              return "TypeError"
+  examples:
+    - args: [[1, "y"], {}]
+      expected: "1-y-1.0"
+  tests:
+    - id: wrong-positional
+      args: [["1"], {}]
+      expected: "TypeError"
+      tags: [invalid]
+    - id: wrong-keyword
+      args: [[1], {"c": "z"}]
+      expected: "TypeError"
+      tags: [invalid, regression]
+      critical: true
+    - id: bool-for-int
+      args: [[true], {}]
+      expected: "TypeError"
+      tags: [invalid]
+      critical: true
+    - id: keyword-ok
+      args: [[1], {"c": 2.5}]
+      expected: "1-x-2.5"
+      tags: [basic]
+    - id: b-by-keyword
+      args: [[3], {"b": 5}]
+      expected: "TypeError"
+      tags: [invalid]
+  reference: |
+    import functools
+    import inspect
+    from collections.abc import Callable
+    from typing import Any
+
+
+    def validate_types(func: Callable[..., Any]) -> Callable[..., Any]:
+        signature = inspect.signature(func)
+
+        @functools.wraps(func)
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            bound = signature.bind(*args, **kwargs)
+            for name, value in bound.arguments.items():
+                expected = signature.parameters[name].annotation
+                if expected is inspect.Parameter.empty or not isinstance(expected, type):
+                    continue
+                if expected is int and isinstance(value, bool):
+                    raise TypeError(f"{name} must be int, not bool")
+                if not isinstance(value, expected):
+                    raise TypeError(f"{name} must be {expected.__name__}")
+            return func(*args, **kwargs)
+
+        return wrapper
+  candidates:
+    - key: signature-bind
+      title: Signature binding with explicit bool rule
+      kind: correct
+      rationale: Correct variant using get_type_hints.
+      expected_outcome: Passes all tests.
+      code: |
+        import functools
+        import inspect
+        import typing
+
+
+        def validate_types(func):
+            hints = typing.get_type_hints(func)
+            sig = inspect.signature(func)
+
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                for name, value in sig.bind(*args, **kwargs).arguments.items():
+                    t = hints.get(name)
+                    if t is None or name == "return":
+                        continue
+                    if (t is int and type(value) is bool) or not isinstance(value, t):
+                        raise TypeError(f"bad type for {name}")
+                return func(*args, **kwargs)
+            return wrapper
+    - key: positional-only
+      title: Checks positional arguments only
+      kind: edge_case_bug
+      rationale: Zips args with annotations and never looks at kwargs.
+      expected_outcome: Fails wrong-keyword and b-by-keyword.
+      code: |
+        import functools
+
+
+        def validate_types(func):
+            hints = [t for k, t in func.__annotations__.items() if k != "return"]
+
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                for value, t in zip(args, hints):
+                    if isinstance(t, type) and not isinstance(value, t):
+                        raise TypeError("bad type")
+                return func(*args, **kwargs)
+            return wrapper
+    - key: bool-accepted
+      title: Accepts bool for int
+      kind: edge_case_bug
+      rationale: Relies on isinstance only.
+      expected_outcome: Fails bool-for-int.
+      code: |
+        import functools
+        import inspect
+
+
+        def validate_types(func):
+            sig = inspect.signature(func)
+
+            @functools.wraps(func)
+            def wrapper(*args, **kwargs):
+                for name, value in sig.bind(*args, **kwargs).arguments.items():
+                    ann = sig.parameters[name].annotation
+                    if isinstance(ann, type) and not isinstance(value, ann):
+                        raise TypeError(name)
+                return func(*args, **kwargs)
+            return wrapper
+
+- id: TASK-068
+  slug: parse-int-list
+  title: Parse Integers and Report Errors
+  category: python_fundamentals
+  subcategory: exception_handling
+  difficulty: easy
+  description: >-
+    Parse a comma-separated string of integers. Tokens are stripped of whitespace.
+    Return {"values": [...valid ints...], "errors": [[index, token], ...]} where index
+    is the token's position among all tokens. The empty string has no tokens. A
+    non-string argument raises TypeError.
+  input_spec: "text: str"
+  output_spec: "dict with 'values' and 'errors'"
+  constraints:
+    - Invalid tokens do not stop parsing.
+    - Empty tokens ("1,,2") are errors.
+  expected_behavior: Catch ValueError per token only.
+  known_failure_patterns:
+    - id: bare-except
+      description: A bare except hides programming errors (e.g. a non-string input).
+    - id: stop-at-first
+      description: One try around the whole loop stops at the first bad token.
+  invocation: {entry_point: parse_int_list}
+  examples:
+    - args: ["1, 2, x, 4"]
+      expected: {values: [1, 2, 4], errors: [[2, "x"]]}
+  tests:
+    - id: empty
+      args: [""]
+      expected: {values: [], errors: []}
+      tags: [empty]
+    - id: empty-token
+      args: ["1,,2"]
+      expected: {values: [1, 2], errors: [[1, ""]]}
+      tags: [boundary]
+    - id: many-errors
+      args: ["a, -3 ,b, 4.5"]
+      expected: {values: [-3], errors: [[0, "a"], [2, "b"], [3, "4.5"]]}
+      tags: [invalid]
+      critical: true
+    - id: not-a-string
+      args: [null]
+      expect_error: TypeError
+      tags: [invalid]
+  reference: |
+    def parse_int_list(text: str) -> dict[str, list]:
+        if not isinstance(text, str):
+            raise TypeError("text must be a string")
+        values: list[int] = []
+        errors: list[list] = []
+        if text == "":
+            return {"values": values, "errors": errors}
+        for index, raw in enumerate(text.split(",")):
+            token = raw.strip()
+            try:
+                values.append(int(token))
+            except ValueError:
+                errors.append([index, token])
+        return {"values": values, "errors": errors}
+  candidates:
+    - key: per-token
+      title: Per-token try/except
+      kind: correct
+      rationale: Correct narrow exception handling.
+      expected_outcome: Passes all tests.
+      code: |
+        def parse_int_list(text):
+            if not isinstance(text, str):
+                raise TypeError("expected str")
+            result = {"values": [], "errors": []}
+            for i, tok in enumerate(text.split(",") if text else []):
+                tok = tok.strip()
+                try:
+                    result["values"].append(int(tok))
+                except ValueError:
+                    result["errors"].append([i, tok])
+            return result
+    - key: stop-at-first
+      title: One try around the loop
+      kind: poor_error_handling
+      rationale: The first bad token ends parsing.
+      expected_outcome: Fails the example and many-errors.
+      code: |
+        def parse_int_list(text):
+            if not isinstance(text, str):
+                raise TypeError("expected str")
+            values, errors = [], []
+            tokens = [t.strip() for t in text.split(",")] if text else []
+            try:
+                for i, t in enumerate(tokens):
+                    values.append(int(t))
+            except ValueError:
+                errors.append([i, t])
+            return {"values": values, "errors": errors}
+    - key: bare-except
+      title: Bare except everywhere
+      kind: poor_error_handling
+      rationale: Swallows the TypeError for invalid input and returns an empty result.
+      expected_outcome: Fails not-a-string.
+      code: |
+        def parse_int_list(text):
+            values, errors = [], []
+            try:
+                tokens = text.split(",") if text else []
+            except:  # noqa: E722
+                tokens = []
+            for i, t in enumerate(tokens):
+                try:
+                    values.append(int(t.strip()))
+                except:  # noqa: E722
+                    errors.append([i, t.strip()])
+            return {"values": values, "errors": errors}
+
+- id: TASK-069
+  slug: safe-nested-get
+  title: Safe Nested Get
+  category: python_fundamentals
+  subcategory: exception_handling
+  difficulty: medium
+  description: >-
+    `safe_get(data, path, default=None)` follows a dotted path through nested dicts
+    and lists. For lists, a segment of decimal digits is an index; for dicts the
+    segment is always a string key. Any failure (missing key, index out of range,
+    non-container, non-numeric list index) returns `default`. An empty path returns
+    `data`.
+  input_spec: "data: nested dict/list; path: str; default: any"
+  output_spec: "the value found, or default"
+  constraints:
+    - Dict keys are strings even when they look numeric.
+    - Negative list indices are not allowed (return default).
+  expected_behavior: Loop over segments, dispatch on container type, catch only expected errors.
+  known_failure_patterns:
+    - id: keyerror-only
+      description: Catching only KeyError lets IndexError/TypeError escape.
+    - id: int-for-dict
+      description: Converting numeric segments to int for dicts too.
+  invocation: {entry_point: safe_get}
+  examples:
+    - args: [{a: {b: [{c: 5}]}}, "a.b.0.c"]
+      expected: 5
+  tests:
+    - id: missing-key
+      args: [{a: {}}, "a.x", "dflt"]
+      expected: "dflt"
+      tags: [boundary]
+    - id: index-out-of-range
+      args: [{a: [1]}, "a.3"]
+      expected: null
+      tags: [boundary]
+      critical: true
+    - id: through-scalar
+      args: [{a: 1}, "a.b", 0]
+      expected: 0
+      tags: [invalid]
+      critical: true
+    - id: numeric-dict-key
+      args: [{"0": "x"}, "0"]
+      expected: "x"
+      tags: [regression]
+    - id: negative-index
+      args: [[1, 2], "-1", "no"]
+      expected: "no"
+      tags: [negative]
+    - id: empty-path
+      args: [[1], ""]
+      expected: [1]
+      tags: [empty]
+  reference: |
+    from typing import Any
+
+
+    def safe_get(data: Any, path: str, default: Any = None) -> Any:
+        if path == "":
+            return data
+        current = data
+        for segment in path.split("."):
+            if isinstance(current, dict):
+                if segment not in current:
+                    return default
+                current = current[segment]
+            elif isinstance(current, list):
+                if not segment.isdigit() or int(segment) >= len(current):
+                    return default
+                current = current[int(segment)]
+            else:
+                return default
+        return current
+  candidates:
+    - key: eafp
+      title: EAFP with specific exceptions
+      kind: correct
+      rationale: Correct try/except formulation.
+      expected_outcome: Passes all tests.
+      code: |
+        def safe_get(data, path, default=None):
+            if not path:
+                return data
+            cur = data
+            for seg in path.split("."):
+                try:
+                    if isinstance(cur, list):
+                        if not seg.isdigit():
+                            return default
+                        cur = cur[int(seg)]
+                    elif isinstance(cur, dict):
+                        cur = cur[seg]
+                    else:
+                        return default
+                except (KeyError, IndexError):
+                    return default
+            return cur
+    - key: keyerror-only
+      title: Catches KeyError only
+      kind: poor_error_handling
+      rationale: Other lookup errors crash the caller.
+      expected_outcome: IndexError on index-out-of-range, TypeError on through-scalar.
+      code: |
+        def safe_get(data, path, default=None):
+            if not path:
+                return data
+            cur = data
+            try:
+                for seg in path.split("."):
+                    cur = cur[int(seg)] if seg.lstrip("-").isdigit() and isinstance(cur, list) else cur[seg]
+            except KeyError:
+                return default
+            return cur
+    - key: int-everywhere
+      title: Converts numeric segments for dicts too
+      kind: edge_case_bug
+      rationale: Treats "0" as an index even for dict keys.
+      expected_outcome: Fails numeric-dict-key.
+      code: |
+        def safe_get(data, path, default=None):
+            if path == "":
+                return data
+            cur = data
+            for seg in path.split("."):
+                key = int(seg) if seg.isdigit() else seg
+                try:
+                    cur = cur[key]
+                except (KeyError, IndexError, TypeError):
+                    return default
+            return cur
+
+- id: TASK-070
+  slug: file-word-count
+  title: File Line, Word and Character Counts
+  category: python_fundamentals
+  subcategory: file_processing
+  difficulty: easy
+  description: >-
+    Read the UTF-8 text file at `path` and return {"lines": ..., "words": ...,
+    "chars": ...}: lines = len(text.splitlines()), words = whitespace-separated
+    tokens, chars = number of code points after universal-newline translation.
+  input_spec: "path: str (the harness writes the test text to a temporary file)"
+  output_spec: "dict"
+  constraints:
+    - A final line without a newline still counts.
+    - Words are separated by any whitespace, including tabs and repeated spaces.
+  expected_behavior: Open with encoding='utf-8' and use str.splitlines / str.split.
+  known_failure_patterns:
+    - id: count-newlines
+      description: Counting "\n" misses a last line without a newline.
+    - id: split-space
+      description: split(" ") produces empty words for repeated spaces and ignores tabs.
+  invocation: {entry_point: file_stats, arg_adapters: [text_file]}
+  examples:
+    - args: ["hello world\nfoo\n"]
+      expected: {lines: 2, words: 3, chars: 16}
+  tests:
+    - id: empty
+      args: [""]
+      expected: {lines: 0, words: 0, chars: 0}
+      tags: [empty]
+    - id: no-trailing-newline
+      args: ["no newline"]
+      expected: {lines: 1, words: 2, chars: 10}
+      tags: [boundary]
+      critical: true
+    - id: whitespace-mix
+      args: ["a  b\t\tc\n\n"]
+      expected: {lines: 2, words: 3, chars: 9}
+      tags: [whitespace]
+      critical: true
+    - id: unicode
+      args: ["héllo wörld 😀\n"]
+      expected: {lines: 1, words: 3, chars: 14}
+      tags: [unicode]
+  reference: |
+    def file_stats(path: str) -> dict[str, int]:
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        return {"lines": len(text.splitlines()), "words": len(text.split()), "chars": len(text)}
+  candidates:
+    - key: streaming
+      title: Line-by-line streaming
+      kind: correct
+      rationale: Correct and memory-friendly for large files.
+      expected_outcome: Passes all tests.
+      code: |
+        def file_stats(path):
+            lines = words = chars = 0
+            with open(path, encoding="utf-8") as fh:
+                for line in fh:
+                    lines += 1
+                    words += len(line.split())
+                    chars += len(line)
+            return {"lines": lines, "words": words, "chars": chars}
+    - key: count-newlines
+      title: Counts newline characters
+      kind: edge_case_bug
+      rationale: Misses the last line when it has no newline.
+      expected_outcome: Fails no-trailing-newline.
+      code: |
+        def file_stats(path):
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            return {"lines": text.count("\n"), "words": len(text.split()), "chars": len(text)}
+    - key: split-space
+      title: Splits on single spaces
+      kind: edge_case_bug
+      rationale: Treats only a single space as a separator.
+      expected_outcome: Fails whitespace-mix.
+      code: |
+        def file_stats(path):
+            with open(path, encoding="utf-8") as fh:
+                text = fh.read()
+            words = [w for line in text.splitlines() for w in line.split(" ") if w != ""]
+            return {"lines": len(text.splitlines()), "words": len(words), "chars": len(text)}
+
+- id: TASK-071
+  slug: file-tail
+  title: Tail of a File
+  category: python_fundamentals
+  subcategory: file_processing
+  difficulty: easy
+  description: >-
+    Return the last n lines of the UTF-8 file at `path`, without line terminators.
+    n = 0 returns []. n < 0 raises ValueError.
+  input_spec: "path: str; n: int"
+  output_spec: "list[str]"
+  constraints:
+    - n may exceed the number of lines.
+  expected_behavior: collections.deque(handle, maxlen=n) to avoid reading all lines into memory.
+  known_failure_patterns:
+    - id: negative-zero-slice
+      description: lines[-0:] returns the whole list, not an empty one.
+  invocation: {entry_point: tail, arg_adapters: [text_file, null]}
+  examples:
+    - args: ["1\n2\n3\n4\n", 2]
+      expected: ["3", "4"]
+  tests:
+    - id: zero
+      args: ["1\n2\n", 0]
+      expected: []
+      tags: [boundary]
+      critical: true
+    - id: more-than-available
+      args: ["a\nb\n", 10]
+      expected: ["a", "b"]
+      tags: [boundary]
+    - id: empty-file
+      args: ["", 3]
+      expected: []
+      tags: [empty]
+    - id: no-final-newline
+      args: ["a\nb", 1]
+      expected: ["b"]
+      tags: [boundary]
+    - id: negative
+      args: ["a\n", -1]
+      expect_error: ValueError
+      tags: [invalid]
+  reference: |
+    from collections import deque
+
+
+    def tail(path: str, n: int) -> list[str]:
+        if n < 0:
+            raise ValueError("n must be >= 0")
+        if n == 0:
+            return []
+        with open(path, encoding="utf-8") as handle:
+            return [line.rstrip("\r\n") for line in deque(handle, maxlen=n)]
+  candidates:
+    - key: readlines-guarded
+      title: readlines with explicit zero check
+      kind: correct
+      rationale: Correct but loads the whole file.
+      expected_outcome: Passes all tests.
+      code: |
+        def tail(path, n):
+            if n < 0:
+                raise ValueError("negative n")
+            with open(path, encoding="utf-8") as f:
+                lines = f.read().splitlines()
+            return lines[len(lines) - n:] if n else []
+    - key: minus-zero
+      title: lines[-n:]
+      kind: edge_case_bug
+      rationale: The -0 slice pitfall.
+      expected_outcome: Fails zero.
+      code: |
+        def tail(path, n):
+            if n < 0:
+                raise ValueError("negative n")
+            with open(path, encoding="utf-8") as f:
+                return f.read().splitlines()[-n:]
+
+- id: TASK-072
+  slug: bank-account
+  title: Bank Account Class
+  category: python_fundamentals
+  subcategory: oop
+  difficulty: easy
+  description: >-
+    `BankAccount(owner, balance=0)`: deposit(amount) and withdraw(amount) return the
+    new balance; get_balance() returns it; history() returns [[kind, amount], ...].
+    Amounts must be positive (ValueError). Withdrawals beyond the balance raise
+    ValueError and change nothing. A negative opening balance raises ValueError.
+  input_spec: "args: [[owner, balance?], [[method, [args]], ...]]"
+  output_spec: "list of results ({__error__: ValueError} when raised)"
+  constraints:
+    - Failed operations leave the state unchanged.
+  expected_behavior: Validate first, then mutate.
+  known_failure_patterns:
+    - id: negative-deposit
+      description: Accepting non-positive amounts.
+    - id: overdraft
+      description: Allowing the balance to go negative.
+    - id: mutate-then-validate
+      description: Recording history before validating.
+  invocation: {kind: class_ops, entry_point: BankAccount}
+  examples:
+    - args: [["ana"], [["deposit", [100]], ["withdraw", [30]], ["get_balance", []]]]
+      expected: [100, 70, 70]
+  tests:
+    - id: overdraft
+      args: [["bo", 50], [["withdraw", [80]], ["get_balance", []]]]
+      expected: [{__error__: ValueError}, 50]
+      tags: [invalid]
+      critical: true
+    - id: non-positive
+      args: [["cy"], [["deposit", [0]], ["deposit", [-5]], ["withdraw", [-1]], ["get_balance", []]]]
+      expected: [{__error__: ValueError}, {__error__: ValueError}, {__error__: ValueError}, 0]
+      tags: [invalid]
+      critical: true
+    - id: history
+      args: [["di", 10], [["deposit", [5]], ["withdraw", [100]], ["withdraw", [15]], ["history", []]]]
+      expected: [15, {__error__: ValueError}, 0, [["deposit", 5], ["withdraw", 15]]]
+      tags: [stateful]
+    - id: negative-opening
+      args: [["ed", -1], []]
+      expect_error: ValueError
+      tags: [invalid]
+  reference: |
+    class BankAccount:
+        def __init__(self, owner: str, balance: float = 0) -> None:
+            if balance < 0:
+                raise ValueError("opening balance must be >= 0")
+            self.owner = owner
+            self._balance = balance
+            self._history: list[list] = []
+
+        @staticmethod
+        def _check(amount: float) -> None:
+            if amount <= 0:
+                raise ValueError("amount must be positive")
+
+        def deposit(self, amount: float) -> float:
+            self._check(amount)
+            self._balance += amount
+            self._history.append(["deposit", amount])
+            return self._balance
+
+        def withdraw(self, amount: float) -> float:
+            self._check(amount)
+            if amount > self._balance:
+                raise ValueError("insufficient funds")
+            self._balance -= amount
+            self._history.append(["withdraw", amount])
+            return self._balance
+
+        def get_balance(self) -> float:
+            return self._balance
+
+        def history(self) -> list[list]:
+            return [list(entry) for entry in self._history]
+  candidates:
+    - key: property-based
+      title: Property and private helpers
+      kind: correct
+      rationale: Correct alternative design.
+      expected_outcome: Passes all tests.
+      code: |
+        class BankAccount:
+            def __init__(self, owner, balance=0):
+                if balance < 0:
+                    raise ValueError("negative opening balance")
+                self.owner = owner
+                self.balance = balance
+                self.log = []
+
+            def _apply(self, kind, amount, delta):
+                if amount <= 0:
+                    raise ValueError("amount must be > 0")
+                if self.balance + delta < 0:
+                    raise ValueError("insufficient funds")
+                self.balance += delta
+                self.log.append([kind, amount])
+                return self.balance
+
+            def deposit(self, amount):
+                return self._apply("deposit", amount, amount)
+
+            def withdraw(self, amount):
+                return self._apply("withdraw", amount, -amount)
+
+            def get_balance(self):
+                return self.balance
+
+            def history(self):
+                return [e[:] for e in self.log]
+    - key: no-amount-check
+      title: No amount validation
+      kind: poor_error_handling
+      rationale: Accepts zero and negative amounts.
+      expected_outcome: Fails non-positive.
+      code: |
+        class BankAccount:
+            def __init__(self, owner, balance=0):
+                if balance < 0:
+                    raise ValueError("negative opening balance")
+                self.owner, self.balance, self.log = owner, balance, []
+
+            def deposit(self, amount):
+                self.balance += amount
+                self.log.append(["deposit", amount])
+                return self.balance
+
+            def withdraw(self, amount):
+                if amount > self.balance:
+                    raise ValueError("insufficient funds")
+                self.balance -= amount
+                self.log.append(["withdraw", amount])
+                return self.balance
+
+            def get_balance(self):
+                return self.balance
+
+            def history(self):
+                return self.log
+    - key: log-first
+      title: Records history before validating
+      kind: edge_case_bug
+      rationale: A failed withdrawal still appears in the history.
+      expected_outcome: Fails history.
+      code: |
+        class BankAccount:
+            def __init__(self, owner, balance=0):
+                if balance < 0:
+                    raise ValueError("negative opening balance")
+                self.owner, self.balance, self.log = owner, balance, []
+
+            def deposit(self, amount):
+                if amount <= 0:
+                    raise ValueError("bad amount")
+                self.log.append(["deposit", amount])
+                self.balance += amount
+                return self.balance
+
+            def withdraw(self, amount):
+                if amount <= 0:
+                    raise ValueError("bad amount")
+                self.log.append(["withdraw", amount])
+                if amount > self.balance:
+                    raise ValueError("insufficient funds")
+                self.balance -= amount
+                return self.balance
+
+            def get_balance(self):
+                return self.balance
+
+            def history(self):
+                return list(self.log)
+
+- id: TASK-073
+  slug: lru-cache
+  title: LRU Cache Class
+  category: python_fundamentals
+  subcategory: oop
+  difficulty: medium
+  description: >-
+    `LRUCache(capacity)`: get(key) returns the value or -1 and marks the key as
+    recently used; put(key, value) inserts or updates and evicts the least recently
+    used key when over capacity. Both operations should be O(1).
+  input_spec: "args: [[capacity], [[method, [args]], ...]]"
+  output_spec: "list of results (None for put)"
+  constraints:
+    - get() refreshes recency.
+    - Updating an existing key refreshes recency and does not grow the cache.
+  expected_behavior: collections.OrderedDict with move_to_end / popitem(last=False).
+  known_failure_patterns:
+    - id: get-no-refresh
+      description: get() does not update recency.
+    - id: list-order
+      description: Keeping recency in a list makes each operation O(n).
+  invocation: {kind: class_ops, entry_point: LRUCache}
+  examples:
+    - args: [[2], [["put", [1, 1]], ["put", [2, 2]], ["get", [1]], ["put", [3, 3]], ["get", [2]], ["put", [4, 4]], ["get", [1]], ["get", [3]], ["get", [4]]]]
+      expected: [null, null, 1, null, -1, null, -1, 3, 4]
+  tests:
+    - id: capacity-one
+      args: [[1], [["put", [1, 1]], ["put", [2, 2]], ["get", [1]], ["get", [2]]]]
+      expected: [null, null, -1, 2]
+      tags: [boundary]
+    - id: update-refreshes
+      args: [[2], [["put", [1, 1]], ["put", [2, 2]], ["put", [1, 10]], ["put", [3, 3]], ["get", [1]], ["get", [2]]]]
+      expected: [null, null, null, null, 10, -1]
+      tags: [stateful]
+      critical: true
+    - id: get-refreshes
+      args: [[2], [["put", [1, 1]], ["put", [2, 2]], ["get", [1]], ["put", [3, 3]], ["get", [1]], ["get", [2]]]]
+      expected: [null, null, 1, null, 1, -1]
+      tags: [stateful]
+      critical: true
+  performance:
+    named: perf_lru_ops
+  reference: |
+    from collections import OrderedDict
+    from typing import Any
+
+
+    class LRUCache:
+        def __init__(self, capacity: int) -> None:
+            self.capacity = capacity
+            self._data: OrderedDict[Any, Any] = OrderedDict()
+
+        def get(self, key: Any) -> Any:
+            if key not in self._data:
+                return -1
+            self._data.move_to_end(key)
+            return self._data[key]
+
+        def put(self, key: Any, value: Any) -> None:
+            self._data[key] = value
+            self._data.move_to_end(key)
+            if len(self._data) > self.capacity:
+                self._data.popitem(last=False)
+  candidates:
+    - key: dict-order
+      title: Plain dict re-insertion
+      kind: correct
+      rationale: Uses dict insertion order with pop and re-insert.
+      expected_outcome: Passes all tests.
+      code: |
+        class LRUCache:
+            def __init__(self, capacity):
+                self.cap = capacity
+                self.d = {}
+
+            def get(self, key):
+                if key not in self.d:
+                    return -1
+                value = self.d.pop(key)
+                self.d[key] = value
+                return value
+
+            def put(self, key, value):
+                self.d.pop(key, None)
+                self.d[key] = value
+                if len(self.d) > self.cap:
+                    del self.d[next(iter(self.d))]
+    - key: get-no-refresh
+      title: get() does not refresh
+      kind: edge_case_bug
+      rationale: Implements FIFO eviction instead of LRU.
+      expected_outcome: Fails the example and get-refreshes.
+      code: |
+        from collections import OrderedDict
+
+
+        class LRUCache:
+            def __init__(self, capacity):
+                self.capacity = capacity
+                self.data = OrderedDict()
+
+            def get(self, key):
+                return self.data.get(key, -1)
+
+            def put(self, key, value):
+                if key in self.data:
+                    self.data.move_to_end(key)
+                self.data[key] = value
+                if len(self.data) > self.capacity:
+                    self.data.popitem(last=False)
+    - key: list-recency
+      title: Recency kept in a list
+      kind: inefficient
+      rationale: Correct but O(capacity) per operation.
+      expected_outcome: Passes all tests; slower growth with large capacities.
+      code: |
+        class LRUCache:
+            def __init__(self, capacity):
+                self.capacity = capacity
+                self.values = {}
+                self.order = []
+
+            def get(self, key):
+                if key not in self.values:
+                    return -1
+                self.order.remove(key)
+                self.order.append(key)
+                return self.values[key]
+
+            def put(self, key, value):
+                if key in self.values:
+                    self.order.remove(key)
+                elif len(self.values) >= self.capacity:
+                    oldest = self.order.pop(0)
+                    del self.values[oldest]
+                self.values[key] = value
+                self.order.append(key)

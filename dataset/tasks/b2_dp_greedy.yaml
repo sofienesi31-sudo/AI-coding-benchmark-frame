@@ -1,0 +1,1459 @@
+# Category B - Algorithms: recursion, dynamic programming, greedy, graph traversal.
+# Synthetic material.
+
+- id: TASK-042
+  slug: permutations
+  title: All Permutations
+  category: algorithms
+  subcategory: recursion
+  difficulty: medium
+  description: >-
+    Return all permutations of a list of distinct values. The order of the
+    permutations does not matter. The empty list has exactly one permutation: [].
+  input_spec: "items: list (distinct values), len <= 7"
+  output_spec: "list[list]"
+  constraints:
+    - Output contains n! permutations.
+  expected_behavior: Backtracking (or itertools.permutations).
+  known_failure_patterns:
+    - id: empty-base-case
+      description: Returning [] instead of [[]] for the empty input.
+    - id: with-replacement
+      description: Generating tuples with repeated elements (product instead of permutations).
+  invocation: {entry_point: permutations}
+  comparison: {mode: unordered}
+  examples:
+    - args: [[1, 2, 3]]
+      expected: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+  tests:
+    - id: empty
+      args: [[]]
+      expected: [[]]
+      tags: [empty]
+      critical: true
+    - id: single
+      args: [[1]]
+      expected: [[1]]
+      tags: [single]
+    - id: pair
+      args: [["a", "b"]]
+      expected: [["a", "b"], ["b", "a"]]
+      tags: [basic]
+  generated:
+    - args: [{list: {of: {int: [0, 9]}, len: [0, 5], unique: true}}]
+      count: 15
+      seed: 42
+  reference: |
+    def permutations(items: list) -> list[list]:
+        if not items:
+            return [[]]
+        out = []
+        for i, first in enumerate(items):
+            for rest in permutations(items[:i] + items[i + 1:]):
+                out.append([first, *rest])
+        return out
+  candidates:
+    - key: itertools
+      title: itertools.permutations
+      kind: correct
+      rationale: Correct use of the standard library.
+      expected_outcome: Passes all tests.
+      code: |
+        from itertools import permutations as _perms
+
+
+        def permutations(items):
+            return [list(p) for p in _perms(items)]
+    - key: empty-base
+      title: Wrong base case
+      kind: edge_case_bug
+      rationale: Base case returns no permutations for the empty list.
+      expected_outcome: Fails empty.
+      code: |
+        def permutations(items):
+            if len(items) <= 1:
+                return [list(items)] if items else []
+            result = []
+            for i in range(len(items)):
+                for p in permutations(items[:i] + items[i + 1:]):
+                    result.append([items[i]] + p)
+            return result
+    - key: product
+      title: Cartesian product
+      kind: incorrect_assumption
+      rationale: Confuses permutations with arrangements with repetition.
+      expected_outcome: Fails every input with two or more items.
+      code: |
+        from itertools import product
+
+
+        def permutations(items):
+            return [list(p) for p in product(items, repeat=len(items))]
+
+- id: TASK-043
+  slug: power-set
+  title: Power Set
+  category: algorithms
+  subcategory: recursion
+  difficulty: medium
+  description: >-
+    Return all subsets of a list of distinct values (including the empty set and the
+    full set). Order of subsets and of elements within a subset does not matter.
+  input_spec: "items: list (distinct), len <= 10"
+  output_spec: "list[list]"
+  constraints:
+    - Output has 2^n subsets.
+  expected_behavior: Include/exclude recursion or iterative doubling.
+  known_failure_patterns:
+    - id: missing-empty
+      description: Omitting the empty subset.
+    - id: contiguous-only
+      description: Returning contiguous slices instead of subsets.
+  invocation: {entry_point: subsets}
+  comparison: {mode: unordered_nested}
+  examples:
+    - args: [[1, 2, 3]]
+      expected: [[], [1], [2], [3], [1, 2], [1, 3], [2, 3], [1, 2, 3]]
+  tests:
+    - id: empty
+      args: [[]]
+      expected: [[]]
+      tags: [empty]
+      critical: true
+    - id: single
+      args: [[0]]
+      expected: [[], [0]]
+      tags: [single]
+    - id: strings
+      args: [["x", "y"]]
+      expected: [[], ["x"], ["y"], ["x", "y"]]
+      tags: [basic]
+  generated:
+    - args: [{list: {of: {int: [0, 20]}, len: [0, 5], unique: true}}]
+      count: 15
+      seed: 43
+  reference: |
+    def subsets(items: list) -> list[list]:
+        result: list[list] = [[]]
+        for item in items:
+            result += [subset + [item] for subset in result]
+        return result
+  candidates:
+    - key: backtracking
+      title: Recursive include/exclude
+      kind: correct
+      rationale: Classic recursive formulation.
+      expected_outcome: Passes all tests.
+      code: |
+        def subsets(items):
+            out = []
+
+            def go(i, chosen):
+                if i == len(items):
+                    out.append(chosen[:])
+                    return
+                go(i + 1, chosen)
+                chosen.append(items[i])
+                go(i + 1, chosen)
+                chosen.pop()
+
+            go(0, [])
+            return out
+    - key: no-empty
+      title: Bitmask starting at 1
+      kind: edge_case_bug
+      rationale: Off-by-one in the mask range drops the empty set.
+      expected_outcome: Fails every test.
+      code: |
+        def subsets(items):
+            n = len(items)
+            return [[items[i] for i in range(n) if mask >> i & 1] for mask in range(1, 1 << n)]
+    - key: contiguous
+      title: Contiguous slices
+      kind: incorrect_assumption
+      rationale: Confuses subsets with subarrays.
+      expected_outcome: Fails the example and generated inputs with 3+ items.
+      code: |
+        def subsets(items):
+            out = [[]]
+            for i in range(len(items)):
+                for j in range(i + 1, len(items) + 1):
+                    out.append(items[i:j])
+            return out
+
+- id: TASK-044
+  slug: flatten-nested-list
+  title: Flatten a Nested List
+  category: algorithms
+  subcategory: recursion
+  difficulty: easy
+  description: >-
+    Flatten arbitrarily nested lists into a flat list, preserving order. Strings are
+    atoms and must not be split into characters.
+  input_spec: "items: list containing values and nested lists"
+  output_spec: "list"
+  constraints:
+    - Nesting depth is arbitrary (up to 100 in tests).
+    - Strings are not iterated.
+  expected_behavior: Recursion or an explicit stack, treating only lists as containers.
+  known_failure_patterns:
+    - id: one-level
+      description: Flattening only one level.
+    - id: iterates-strings
+      description: Treating any iterable as a container recurses into strings forever.
+  invocation: {entry_point: flatten}
+  examples:
+    - args: [[1, [2, [3, [4]]], 5]]
+      expected: [1, 2, 3, 4, 5]
+  tests:
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: empty-nested
+      args: [[[[]], []]]
+      expected: []
+      tags: [nested]
+    - id: strings
+      args: [["ab", ["c", ["de"]]]]
+      expected: ["ab", "c", "de"]
+      tags: [regression]
+      critical: true
+    - id: mixed
+      args: [[null, [true, [1.5]], "x"]]
+      expected: [null, true, 1.5, "x"]
+      tags: [nested]
+  generated:
+    - named: nested_list
+      params: {depth: 5, width: 4}
+      count: 20
+      seed: 44
+  reference: |
+    def flatten(items: list) -> list:
+        out: list = []
+        stack = [iter(items)]
+        while stack:
+            for value in stack[-1]:
+                if isinstance(value, list):
+                    stack.append(iter(value))
+                    break
+                out.append(value)
+            else:
+                stack.pop()
+        return out
+  candidates:
+    - key: recursive
+      title: Recursive flatten
+      kind: correct
+      rationale: Clear recursive version (depth in tests stays below the recursion limit).
+      expected_outcome: Passes all tests.
+      code: |
+        def flatten(items):
+            out = []
+            for x in items:
+                if isinstance(x, list):
+                    out.extend(flatten(x))
+                else:
+                    out.append(x)
+            return out
+    - key: one-level
+      title: Flattens one level
+      kind: incorrect_assumption
+      rationale: Assumes nesting depth of at most one.
+      expected_outcome: Fails the example and strings.
+      code: |
+        def flatten(items):
+            out = []
+            for x in items:
+                if isinstance(x, list):
+                    out.extend(x)
+                else:
+                    out.append(x)
+            return out
+    - key: any-iterable
+      title: Recurses into every iterable
+      kind: edge_case_bug
+      rationale: Strings are iterable, and a one-character string yields itself forever.
+      expected_outcome: RecursionError on strings.
+      code: |
+        from collections.abc import Iterable
+
+
+        def flatten(items):
+            out = []
+            for x in items:
+                if isinstance(x, Iterable):
+                    out.extend(flatten(x))
+                else:
+                    out.append(x)
+            return out
+
+- id: TASK-045
+  slug: climbing-stairs
+  title: Climbing Stairs
+  category: algorithms
+  subcategory: dynamic_programming
+  difficulty: easy
+  description: >-
+    You can climb 1 or 2 steps at a time. Return the number of distinct ways to
+    climb n steps (n = 0 has one way: do nothing).
+  input_spec: "n: int, 0 <= n <= 90"
+  output_spec: "int"
+  constraints:
+    - Results exceed 32-bit integers for large n.
+  expected_behavior: Iterative Fibonacci, O(n) time and O(1) space.
+  known_failure_patterns:
+    - id: exponential-recursion
+      description: Naive recursion is exponential and times out for n around 35+.
+    - id: zero-case
+      description: Returning 0 for n = 0.
+  invocation: {entry_point: climb_stairs}
+  examples:
+    - args: [3]
+      expected: 3
+    - args: [5]
+      expected: 8
+  tests:
+    - id: zero
+      args: [0]
+      expected: 1
+      tags: [boundary]
+    - id: one
+      args: [1]
+      expected: 1
+      tags: [boundary]
+    - id: forty-five
+      args: [45]
+      expected: 1836311903
+      tags: [large]
+      critical: true
+    - id: ninety
+      args: [90]
+      expected: 4660046610375530309
+      tags: [large, overflow]
+      critical: true
+  generated:
+    - args: [{int: [0, 30]}]
+      count: 15
+      seed: 45
+  reference: |
+    def climb_stairs(n: int) -> int:
+        a, b = 1, 1
+        for _ in range(n):
+            a, b = b, a + b
+        return a
+  candidates:
+    - key: memoized
+      title: lru_cache recursion
+      kind: correct
+      rationale: Memoised recursion; depth stays well below the limit for n <= 90.
+      expected_outcome: Passes all tests.
+      code: |
+        from functools import lru_cache
+
+
+        @lru_cache(maxsize=None)
+        def climb_stairs(n):
+            if n <= 1:
+                return 1
+            return climb_stairs(n - 1) + climb_stairs(n - 2)
+    - key: naive-recursion
+      title: Naive recursion
+      kind: inefficient
+      rationale: Correct but exponential; never wrong, only too slow.
+      expected_outcome: Times out on forty-five and ninety; other tests pass.
+      code: |
+        def climb_stairs(n):
+            if n <= 1:
+                return 1
+            return climb_stairs(n - 1) + climb_stairs(n - 2)
+    - key: zero-case
+      title: Treats n = 0 as zero ways
+      kind: edge_case_bug
+      rationale: Disagrees with the specification on the empty climb.
+      expected_outcome: Fails zero.
+      code: |
+        def climb_stairs(n):
+            if n == 0:
+                return 0
+            a, b = 1, 1
+            for _ in range(n):
+                a, b = b, a + b
+            return a
+
+- id: TASK-046
+  slug: coin-change
+  title: Coin Change (minimum coins)
+  category: algorithms
+  subcategory: dynamic_programming
+  difficulty: medium
+  description: >-
+    Return the minimum number of coins needed to make `amount` using unlimited
+    coins of the given denominations, or -1 if it is impossible.
+  input_spec: "coins: list[int] (positive, distinct); amount: int >= 0"
+  output_spec: "int"
+  constraints:
+    - amount = 0 needs 0 coins.
+  expected_behavior: Bottom-up DP over amounts, O(amount * len(coins)).
+  known_failure_patterns:
+    - id: greedy
+      description: Taking the largest coin first is not optimal for arbitrary denominations.
+  invocation: {entry_point: coin_change}
+  examples:
+    - args: [[1, 2, 5], 11]
+      expected: 3
+    - args: [[2], 3]
+      expected: -1
+  tests:
+    - id: zero-amount
+      args: [[1], 0]
+      expected: 0
+      tags: [boundary]
+    - id: greedy-trap
+      args: [[1, 3, 4], 6]
+      expected: 2
+      tags: [regression]
+      critical: true
+    - id: larger
+      args: [[186, 419, 83, 408], 6249]
+      expected: 20
+      tags: [large]
+    - id: impossible
+      args: [[5, 10], 3]
+      expected: -1
+      tags: [boundary]
+  generated:
+    - args: [{list: {of: {int: [1, 12]}, len: [1, 4], unique: true}}, {int: [0, 60]}]
+      count: 25
+      seed: 46
+  performance:
+    args: [{const: [1, 7, 13, 29, 31]}, {int: ["$n", "$n"]}]
+  reference: |
+    def coin_change(coins: list[int], amount: int) -> int:
+        best = [0] + [amount + 1] * amount
+        for value in range(1, amount + 1):
+            for coin in coins:
+                if coin <= value and best[value - coin] + 1 < best[value]:
+                    best[value] = best[value - coin] + 1
+        return best[amount] if best[amount] <= amount else -1
+  candidates:
+    - key: bfs
+      title: BFS over remaining amounts
+      kind: correct
+      rationale: Correct shortest-path formulation.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import deque
+
+
+        def coin_change(coins, amount):
+            if amount == 0:
+                return 0
+            seen = {amount}
+            q = deque([(amount, 0)])
+            while q:
+                rest, used = q.popleft()
+                for c in coins:
+                    nxt = rest - c
+                    if nxt == 0:
+                        return used + 1
+                    if nxt > 0 and nxt not in seen:
+                        seen.add(nxt)
+                        q.append((nxt, used + 1))
+            return -1
+    - key: greedy
+      title: Largest coin first
+      kind: incorrect_assumption
+      rationale: Greedy is only optimal for canonical coin systems.
+      expected_outcome: Fails greedy-trap and larger.
+      code: |
+        def coin_change(coins, amount):
+            count = 0
+            for c in sorted(coins, reverse=True):
+                count += amount // c
+                amount %= c
+            return count if amount == 0 else -1
+    - key: unmemoized
+      title: Plain recursion
+      kind: inefficient
+      rationale: Exponential search without memoisation.
+      expected_outcome: Correct but times out on larger amounts.
+      code: |
+        def coin_change(coins, amount):
+            def go(rest):
+                if rest == 0:
+                    return 0
+                best = None
+                for c in coins:
+                    if c <= rest:
+                        sub = go(rest - c)
+                        if sub is not None and (best is None or sub + 1 < best):
+                            best = sub + 1
+                return best
+
+            result = go(amount)
+            return -1 if result is None else result
+
+- id: TASK-047
+  slug: longest-common-subsequence
+  title: Longest Common Subsequence
+  category: algorithms
+  subcategory: dynamic_programming
+  difficulty: medium
+  description: Return the length of the longest common subsequence of strings a and b.
+  input_spec: "a: str; b: str"
+  output_spec: "int"
+  constraints:
+    - A subsequence keeps order but need not be contiguous.
+  expected_behavior: O(len(a) * len(b)) DP with a rolling row.
+  known_failure_patterns:
+    - id: common-characters
+      description: Counting shared characters ignores order.
+    - id: substring
+      description: Computing the longest common substring (contiguous) instead.
+  invocation: {entry_point: lcs_length}
+  examples:
+    - args: ["abcde", "ace"]
+      expected: 3
+  tests:
+    - id: identical
+      args: ["abc", "abc"]
+      expected: 3
+      tags: [basic]
+    - id: disjoint
+      args: ["abc", "def"]
+      expected: 0
+      tags: [basic]
+    - id: empty
+      args: ["", "a"]
+      expected: 0
+      tags: [empty]
+    - id: order-matters
+      args: ["abc", "cba"]
+      expected: 1
+      tags: [regression]
+      critical: true
+    - id: unicode
+      args: ["日本語", "本語日"]
+      expected: 2
+      tags: [unicode]
+  generated:
+    - args: [{str: {alphabet: "abc", len: [0, 10]}}, {str: {alphabet: "abc", len: [0, 10]}}]
+      count: 25
+      seed: 47
+  performance:
+    args: [{str: {alphabet: "dna", len: ["$n", "$n"]}}, {str: {alphabet: "dna", len: ["$n", "$n"]}}]
+    sizes: [50, 100, 200, 400, 800]
+  reference: |
+    def lcs_length(a: str, b: str) -> int:
+        prev = [0] * (len(b) + 1)
+        for ch in a:
+            cur = [0]
+            for j, other in enumerate(b, start=1):
+                cur.append(prev[j - 1] + 1 if ch == other else max(prev[j], cur[j - 1]))
+            prev = cur
+        return prev[-1]
+  candidates:
+    - key: full-table
+      title: Full 2D table
+      kind: correct
+      rationale: Textbook DP with an (n+1) x (m+1) table.
+      expected_outcome: Passes all tests; more memory than the rolling row.
+      code: |
+        def lcs_length(a, b):
+            n, m = len(a), len(b)
+            dp = [[0] * (m + 1) for _ in range(n + 1)]
+            for i in range(1, n + 1):
+                for j in range(1, m + 1):
+                    if a[i - 1] == b[j - 1]:
+                        dp[i][j] = dp[i - 1][j - 1] + 1
+                    else:
+                        dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+            return dp[n][m]
+    - key: shared-chars
+      title: Counts shared characters
+      kind: incorrect_assumption
+      rationale: Ignores ordering entirely.
+      expected_outcome: Fails order-matters and many generated cases.
+      code: |
+        from collections import Counter
+
+
+        def lcs_length(a, b):
+            return sum((Counter(a) & Counter(b)).values())
+    - key: substring
+      title: Longest common substring
+      kind: incorrect_assumption
+      rationale: Solves the contiguous variant.
+      expected_outcome: Fails the example.
+      code: |
+        def lcs_length(a, b):
+            best = 0
+            prev = [0] * (len(b) + 1)
+            for ch in a:
+                cur = [0] * (len(b) + 1)
+                for j in range(1, len(b) + 1):
+                    if ch == b[j - 1]:
+                        cur[j] = prev[j - 1] + 1
+                        best = max(best, cur[j])
+                prev = cur
+            return best
+
+- id: TASK-048
+  slug: knapsack-01
+  title: 0/1 Knapsack
+  category: algorithms
+  subcategory: dynamic_programming
+  difficulty: medium
+  description: >-
+    Each item can be taken at most once. Return the maximum total value with total
+    weight <= capacity.
+  input_spec: "weights: list[int]; values: list[int] (same length); capacity: int >= 0"
+  output_spec: "int"
+  constraints:
+    - Each item is used at most once.
+  expected_behavior: 1D DP iterating capacity downwards for each item.
+  known_failure_patterns:
+    - id: unbounded
+      description: Iterating capacity upwards lets an item be reused.
+    - id: greedy-ratio
+      description: Picking by value/weight ratio is not optimal.
+  invocation: {entry_point: knapsack}
+  examples:
+    - args: [[1, 3, 4, 5], [1, 4, 5, 7], 7]
+      expected: 9
+  tests:
+    - id: zero-capacity
+      args: [[1, 2], [5, 6], 0]
+      expected: 0
+      tags: [boundary]
+    - id: too-heavy
+      args: [[5], [10], 4]
+      expected: 0
+      tags: [boundary]
+    - id: reuse-trap
+      args: [[1, 2, 3], [6, 10, 12], 5]
+      expected: 22
+      tags: [regression]
+      critical: true
+    - id: ratio-trap
+      args: [[10, 20, 30], [60, 100, 120], 50]
+      expected: 220
+      tags: [regression]
+      critical: true
+    - id: empty
+      args: [[], [], 10]
+      expected: 0
+      tags: [empty]
+  generated:
+    - args: [{list: {of: {int: [1, 10]}, len: [3, 3]}}, {list: {of: {int: [1, 20]}, len: [3, 3]}}, {int: [0, 20]}]
+      count: 25
+      seed: 48
+  reference: |
+    def knapsack(weights: list[int], values: list[int], capacity: int) -> int:
+        best = [0] * (capacity + 1)
+        for w, v in zip(weights, values):
+            for c in range(capacity, w - 1, -1):
+                best[c] = max(best[c], best[c - w] + v)
+        return best[capacity]
+  candidates:
+    - key: two-d
+      title: 2D table
+      kind: correct
+      rationale: Explicit item-by-capacity table.
+      expected_outcome: Passes all tests.
+      code: |
+        def knapsack(weights, values, capacity):
+            n = len(weights)
+            dp = [[0] * (capacity + 1) for _ in range(n + 1)]
+            for i in range(1, n + 1):
+                w, v = weights[i - 1], values[i - 1]
+                for c in range(capacity + 1):
+                    dp[i][c] = dp[i - 1][c]
+                    if w <= c:
+                        dp[i][c] = max(dp[i][c], dp[i - 1][c - w] + v)
+            return dp[n][capacity]
+    - key: upward-loop
+      title: Capacity loop goes upwards
+      kind: edge_case_bug
+      rationale: Silently solves the unbounded knapsack.
+      expected_outcome: Fails reuse-trap.
+      code: |
+        def knapsack(weights, values, capacity):
+            best = [0] * (capacity + 1)
+            for w, v in zip(weights, values):
+                for c in range(w, capacity + 1):
+                    best[c] = max(best[c], best[c - w] + v)
+            return best[capacity]
+    - key: greedy-ratio
+      title: Greedy by value density
+      kind: incorrect_assumption
+      rationale: Applies the fractional-knapsack strategy to the 0/1 problem.
+      expected_outcome: Fails ratio-trap.
+      code: |
+        def knapsack(weights, values, capacity):
+            order = sorted(range(len(weights)), key=lambda i: values[i] / weights[i], reverse=True)
+            total = 0
+            for i in order:
+                if weights[i] <= capacity:
+                    capacity -= weights[i]
+                    total += values[i]
+            return total
+
+- id: TASK-049
+  slug: edit-distance
+  title: Edit Distance (Levenshtein)
+  category: algorithms
+  subcategory: dynamic_programming
+  difficulty: medium
+  description: >-
+    Return the minimum number of single-character insertions, deletions and
+    substitutions needed to turn a into b.
+  input_spec: "a: str; b: str"
+  output_spec: "int"
+  constraints:
+    - Either string may be empty.
+  expected_behavior: Classic DP with base row 0..len(b) and base column 0..len(a).
+  known_failure_patterns:
+    - id: missing-base
+      description: Initialising the first row/column with zeros.
+  invocation: {entry_point: edit_distance}
+  examples:
+    - args: ["horse", "ros"]
+      expected: 3
+    - args: ["intention", "execution"]
+      expected: 5
+  tests:
+    - id: empty-a
+      args: ["", "abc"]
+      expected: 3
+      tags: [empty]
+      critical: true
+    - id: empty-b
+      args: ["abc", ""]
+      expected: 3
+      tags: [empty]
+      critical: true
+    - id: both-empty
+      args: ["", ""]
+      expected: 0
+      tags: [empty]
+    - id: kitten
+      args: ["kitten", "sitting"]
+      expected: 3
+      tags: [basic]
+  generated:
+    - args: [{str: {alphabet: "ab", len: [0, 8]}}, {str: {alphabet: "ab", len: [0, 8]}}]
+      count: 25
+      seed: 49
+  performance:
+    args: [{str: {alphabet: "lower", len: ["$n", "$n"]}}, {str: {alphabet: "lower", len: ["$n", "$n"]}}]
+    sizes: [50, 100, 200, 400, 800]
+  reference: |
+    def edit_distance(a: str, b: str) -> int:
+        prev = list(range(len(b) + 1))
+        for i, ca in enumerate(a, start=1):
+            cur = [i]
+            for j, cb in enumerate(b, start=1):
+                cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+            prev = cur
+        return prev[-1]
+  candidates:
+    - key: memo-recursion
+      title: Memoised recursion
+      kind: correct
+      rationale: Top-down formulation; depth bounded by len(a) + len(b) in tests.
+      expected_outcome: Passes all tests.
+      code: |
+        from functools import lru_cache
+
+
+        def edit_distance(a, b):
+            @lru_cache(maxsize=None)
+            def d(i, j):
+                if i == 0:
+                    return j
+                if j == 0:
+                    return i
+                if a[i - 1] == b[j - 1]:
+                    return d(i - 1, j - 1)
+                return 1 + min(d(i - 1, j), d(i, j - 1), d(i - 1, j - 1))
+
+            return d(len(a), len(b))
+    - key: zero-base
+      title: Zero base row and column
+      kind: edge_case_bug
+      rationale: Forgets that transforming to/from the empty prefix costs its length.
+      expected_outcome: Fails empty-a, empty-b and most examples.
+      code: |
+        def edit_distance(a, b):
+            dp = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+            for i in range(1, len(a) + 1):
+                for j in range(1, len(b) + 1):
+                    if a[i - 1] == b[j - 1]:
+                        dp[i][j] = dp[i - 1][j - 1]
+                    else:
+                        dp[i][j] = 1 + min(dp[i - 1][j], dp[i][j - 1], dp[i - 1][j - 1])
+            return dp[-1][-1]
+
+- id: TASK-050
+  slug: jump-game
+  title: Jump Game
+  category: algorithms
+  subcategory: greedy
+  difficulty: medium
+  description: >-
+    nums[i] is the maximum jump length from position i. Starting at index 0, return
+    True if the last index can be reached.
+  input_spec: "nums: list[int] (non-negative), len >= 1"
+  output_spec: "bool"
+  constraints:
+    - A zero at the last index does not block.
+  expected_behavior: Greedy farthest-reach scan, O(n).
+  known_failure_patterns:
+    - id: zero-anywhere
+      description: Assuming any zero before the end blocks progress.
+    - id: quadratic-dp
+      description: Marking reachability by trying every jump is O(n^2).
+  invocation: {entry_point: can_jump}
+  examples:
+    - args: [[2, 3, 1, 1, 4]]
+      expected: true
+    - args: [[3, 2, 1, 0, 4]]
+      expected: false
+  tests:
+    - id: single
+      args: [[0]]
+      expected: true
+      tags: [single]
+    - id: blocked-start
+      args: [[0, 1]]
+      expected: false
+      tags: [boundary]
+    - id: jump-over-zero
+      args: [[2, 0, 0]]
+      expected: true
+      tags: [regression]
+      critical: true
+  generated:
+    - args: [{list: {of: {int: [0, 3]}, len: [1, 15]}}]
+      count: 30
+      seed: 50
+  performance:
+    args: [{list: {of: {int: [1, 5]}, len: ["$n", "$n"]}}]
+  reference: |
+    def can_jump(nums: list[int]) -> bool:
+        reach = 0
+        for i, step in enumerate(nums):
+            if i > reach:
+                return False
+            reach = max(reach, i + step)
+        return True
+  candidates:
+    - key: backward-greedy
+      title: Backward greedy
+      kind: correct
+      rationale: Correct alternative scanning from the end.
+      expected_outcome: Passes all tests.
+      code: |
+        def can_jump(nums):
+            goal = len(nums) - 1
+            for i in range(len(nums) - 2, -1, -1):
+                if i + nums[i] >= goal:
+                    goal = i
+            return goal == 0
+    - key: no-zero
+      title: Any zero blocks
+      kind: incorrect_assumption
+      rationale: Wrong model of the problem that matches both examples.
+      expected_outcome: Fails jump-over-zero.
+      code: |
+        def can_jump(nums):
+            return 0 not in nums[:-1]
+    - key: dp
+      title: Reachability table
+      kind: inefficient
+      rationale: Correct O(n * max_jump) DP; with large jumps degrades towards O(n^2).
+      expected_outcome: Passes all tests.
+      code: |
+        def can_jump(nums):
+            ok = [False] * len(nums)
+            ok[0] = True
+            for i in range(len(nums)):
+                if ok[i]:
+                    for j in range(i + 1, min(len(nums), i + nums[i] + 1)):
+                        ok[j] = True
+            return ok[-1]
+
+- id: TASK-051
+  slug: max-non-overlapping-intervals
+  title: Maximum Non-Overlapping Intervals
+  category: algorithms
+  subcategory: greedy
+  difficulty: medium
+  description: >-
+    Return the maximum number of intervals that can be chosen so that no two
+    overlap. Intervals that only touch ([1, 2] and [2, 3]) do not overlap.
+  input_spec: "intervals: list[[start, end]], start <= end"
+  output_spec: "int"
+  constraints:
+    - Touching intervals are compatible.
+  expected_behavior: Sort by end, greedily keep each compatible interval (activity selection).
+  known_failure_patterns:
+    - id: sort-by-start
+      description: Sorting by start picks a long early interval.
+  invocation: {entry_point: max_non_overlapping}
+  examples:
+    - args: [[[1, 2], [2, 3], [3, 4], [1, 3]]]
+      expected: 3
+  tests:
+    - id: identical
+      args: [[[1, 2], [1, 2], [1, 2]]]
+      expected: 1
+      tags: [duplicates]
+    - id: empty
+      args: [[]]
+      expected: 0
+      tags: [empty]
+    - id: long-first
+      args: [[[1, 100], [2, 3], [4, 5]]]
+      expected: 2
+      tags: [regression]
+      critical: true
+  generated:
+    - named: intervals
+      params: {n: 8, span: 30}
+      count: 25
+      seed: 51
+  performance:
+    named: perf_intervals
+  reference: |
+    def max_non_overlapping(intervals: list[list[int]]) -> int:
+        count = 0
+        last_end = float("-inf")
+        for start, end in sorted(intervals, key=lambda iv: iv[1]):
+            if start >= last_end:
+                count += 1
+                last_end = end
+        return count
+  candidates:
+    - key: end-sort
+      title: Sort by end with operator.itemgetter
+      kind: correct
+      rationale: Correct greedy.
+      expected_outcome: Passes all tests.
+      code: |
+        from operator import itemgetter
+
+
+        def max_non_overlapping(intervals):
+            chosen = 0
+            end = None
+            for s, e in sorted(intervals, key=itemgetter(1)):
+                if end is None or s >= end:
+                    chosen += 1
+                    end = e
+            return chosen
+    - key: start-sort
+      title: Sort by start
+      kind: incorrect_assumption
+      rationale: Plausible but wrong greedy criterion.
+      expected_outcome: Fails long-first.
+      code: |
+        def max_non_overlapping(intervals):
+            count, end = 0, float("-inf")
+            for s, e in sorted(intervals):
+                if s >= end:
+                    count += 1
+                    end = e
+            return count
+
+- id: TASK-052
+  slug: gas-station
+  title: Gas Station Circuit
+  category: algorithms
+  subcategory: greedy
+  difficulty: medium
+  description: >-
+    gas[i] is fuel available at station i; cost[i] is fuel to drive to station i+1
+    (circularly). Return the unique starting index from which the full circuit can
+    be completed, or -1.
+  input_spec: "gas: list[int]; cost: list[int] (same length)"
+  output_spec: "int"
+  constraints:
+    - If a solution exists it is unique.
+  expected_behavior: One pass; reset the start whenever the running tank goes negative.
+  known_failure_patterns:
+    - id: first-positive
+      description: Returning the first station where gas >= cost.
+    - id: simulate-all
+      description: Simulating from every start is O(n^2).
+  invocation: {entry_point: can_complete_circuit}
+  examples:
+    - args: [[1, 2, 3, 4, 5], [3, 4, 5, 1, 2]]
+      expected: 3
+    - args: [[2, 3, 4], [3, 4, 3]]
+      expected: -1
+  tests:
+    - id: single
+      args: [[5], [4]]
+      expected: 0
+      tags: [single]
+    - id: first-positive-trap
+      args: [[4, 1, 5], [3, 4, 1]]
+      expected: 2
+      tags: [regression]
+      critical: true
+    - id: start-zero
+      args: [[3, 1, 1], [1, 2, 2]]
+      expected: 0
+      tags: [boundary]
+  performance:
+    args: [{list: {of: {int: [0, 10]}, len: ["$n", "$n"]}}, {list: {of: {int: [1, 11]}, len: ["$n", "$n"]}}]
+  reference: |
+    def can_complete_circuit(gas: list[int], cost: list[int]) -> int:
+        if sum(gas) < sum(cost):
+            return -1
+        start = tank = 0
+        for i, (g, c) in enumerate(zip(gas, cost)):
+            tank += g - c
+            if tank < 0:
+                start, tank = i + 1, 0
+        return start
+  candidates:
+    - key: running-tank
+      title: Running tank with total check
+      kind: correct
+      rationale: Correct linear algorithm.
+      expected_outcome: Passes all tests.
+      code: |
+        def can_complete_circuit(gas, cost):
+            total = tank = start = 0
+            for i in range(len(gas)):
+                diff = gas[i] - cost[i]
+                total += diff
+                tank += diff
+                if tank < 0:
+                    start = i + 1
+                    tank = 0
+            return start if total >= 0 else -1
+    - key: first-positive
+      title: First station with enough gas
+      kind: incorrect_assumption
+      rationale: Local check instead of a global argument.
+      expected_outcome: Fails first-positive-trap.
+      code: |
+        def can_complete_circuit(gas, cost):
+            if sum(gas) < sum(cost):
+                return -1
+            for i in range(len(gas)):
+                if gas[i] >= cost[i]:
+                    return i
+            return -1
+    - key: simulate
+      title: Simulate from every start
+      kind: inefficient
+      rationale: Correct O(n^2) brute force.
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def can_complete_circuit(gas, cost):
+            n = len(gas)
+            for s in range(n):
+                tank = 0
+                for k in range(n):
+                    i = (s + k) % n
+                    tank += gas[i] - cost[i]
+                    if tank < 0:
+                        break
+                else:
+                    return s
+            return -1
+
+- id: TASK-053
+  slug: shortest-path-unweighted
+  title: Shortest Path in an Unweighted Graph
+  category: algorithms
+  subcategory: graph_traversal
+  difficulty: medium
+  description: >-
+    Given an undirected graph with n nodes and an edge list, return the number of
+    edges on the shortest path from src to dst, or -1 if unreachable.
+  input_spec: "n: int; edges: list[[u, v]]; src: int; dst: int"
+  output_spec: "int"
+  constraints:
+    - src == dst has distance 0.
+  expected_behavior: Breadth-first search.
+  known_failure_patterns:
+    - id: dfs-first-path
+      description: Depth-first search returns the first path found, not the shortest.
+  invocation: {entry_point: shortest_path}
+  examples:
+    - args: [5, [[0, 1], [1, 2], [2, 3], [3, 4], [0, 2]], 0, 4]
+      expected: 3
+  tests:
+    - id: direct-edge-last
+      args: [4, [[0, 3], [0, 1], [1, 2], [2, 3]], 0, 3]
+      expected: 1
+      tags: [regression]
+      critical: true
+    - id: unreachable
+      args: [3, [[0, 1]], 0, 2]
+      expected: -1
+      tags: [disconnected]
+    - id: same-node
+      args: [1, [], 0, 0]
+      expected: 0
+      tags: [boundary]
+  generated:
+    - named: undirected_graph
+      params: {n: 10, density: 0.2, connected: true}
+      count: 15
+      seed: 53
+  performance:
+    named: perf_graph_path
+  reference: |
+    from collections import deque
+
+
+    def shortest_path(n: int, edges: list[list[int]], src: int, dst: int) -> int:
+        adj: list[list[int]] = [[] for _ in range(n)]
+        for u, v in edges:
+            adj[u].append(v)
+            adj[v].append(u)
+        dist = [-1] * n
+        dist[src] = 0
+        queue = deque([src])
+        while queue:
+            u = queue.popleft()
+            if u == dst:
+                return dist[u]
+            for w in adj[u]:
+                if dist[w] == -1:
+                    dist[w] = dist[u] + 1
+                    queue.append(w)
+        return -1
+  candidates:
+    - key: bidirectional
+      title: Level-by-level BFS with sets
+      kind: correct
+      rationale: Correct frontier-based BFS.
+      expected_outcome: Passes all tests.
+      code: |
+        def shortest_path(n, edges, src, dst):
+            adj = {i: set() for i in range(n)}
+            for u, v in edges:
+                adj[u].add(v)
+                adj[v].add(u)
+            frontier, seen, d = {src}, {src}, 0
+            while frontier:
+                if dst in frontier:
+                    return d
+                nxt = set()
+                for u in frontier:
+                    nxt |= adj[u] - seen
+                seen |= nxt
+                frontier = nxt
+                d += 1
+            return -1
+    - key: dfs
+      title: Depth-first search
+      kind: incorrect_assumption
+      rationale: Assumes the first path found is the shortest.
+      expected_outcome: Fails direct-edge-last and the example.
+      code: |
+        def shortest_path(n, edges, src, dst):
+            adj = [[] for _ in range(n)]
+            for u, v in edges:
+                adj[u].append(v)
+                adj[v].append(u)
+            stack = [(src, 0)]
+            seen = set()
+            while stack:
+                u, d = stack.pop()
+                if u == dst:
+                    return d
+                if u in seen:
+                    continue
+                seen.add(u)
+                for w in adj[u]:
+                    if w not in seen:
+                        stack.append((w, d + 1))
+            return -1
+
+- id: TASK-054
+  slug: dijkstra
+  title: Single-Source Shortest Paths (Dijkstra)
+  category: algorithms
+  subcategory: graph_traversal
+  difficulty: hard
+  description: >-
+    Directed graph with non-negative weights. Return the list of shortest distances
+    from src to every node, using -1 for unreachable nodes.
+  input_spec: "n: int; edges: list[[u, v, w]], w >= 0; src: int"
+  output_spec: "list[int] of length n"
+  constraints:
+    - Parallel edges may exist.
+  expected_behavior: Dijkstra with a binary heap, O((V + E) log V).
+  known_failure_patterns:
+    - id: single-relaxation-pass
+      description: Relaxing edges once in input order misses later improvements.
+    - id: bellman-ford
+      description: Bellman-Ford is correct but O(V * E).
+  invocation: {entry_point: dijkstra}
+  examples:
+    - args: [3, [[0, 1, 4], [0, 2, 1], [2, 1, 2]], 0]
+      expected: [0, 3, 1]
+  tests:
+    - id: unreachable
+      args: [2, [], 0]
+      expected: [0, -1]
+      tags: [disconnected]
+    - id: single
+      args: [1, [], 0]
+      expected: [0]
+      tags: [single]
+    - id: parallel
+      args: [2, [[0, 1, 5], [0, 1, 2]], 0]
+      expected: [0, 2]
+      tags: [duplicates]
+    - id: order-trap
+      args: [4, [[2, 3, 1], [1, 2, 1], [0, 1, 1], [0, 3, 10]], 0]
+      expected: [0, 1, 2, 3]
+      tags: [regression]
+      critical: true
+  generated:
+    - named: weighted_graph
+      params: {n: 8, extra_edges: 10}
+      count: 20
+      seed: 54
+  performance:
+    named: perf_weighted_graph
+    sizes: [100, 1000, 10000, 50000]
+  reference: |
+    import heapq
+
+
+    def dijkstra(n: int, edges: list[list[int]], src: int) -> list[int]:
+        adj: list[list[tuple[int, int]]] = [[] for _ in range(n)]
+        for u, v, w in edges:
+            adj[u].append((v, w))
+        dist: list[float] = [float("inf")] * n
+        dist[src] = 0
+        heap = [(0, src)]
+        while heap:
+            d, u = heapq.heappop(heap)
+            if d > dist[u]:
+                continue
+            for v, w in adj[u]:
+                if d + w < dist[v]:
+                    dist[v] = d + w
+                    heapq.heappush(heap, (d + w, v))
+        return [int(d) if d != float("inf") else -1 for d in dist]
+  candidates:
+    - key: heap-visited
+      title: Heap with a visited set
+      kind: correct
+      rationale: Correct variant that finalises nodes when popped.
+      expected_outcome: Passes all tests.
+      code: |
+        import heapq
+
+
+        def dijkstra(n, edges, src):
+            graph = {}
+            for u, v, w in edges:
+                graph.setdefault(u, []).append((v, w))
+            done = {}
+            heap = [(0, src)]
+            while heap:
+                d, u = heapq.heappop(heap)
+                if u in done:
+                    continue
+                done[u] = d
+                for v, w in graph.get(u, []):
+                    if v not in done:
+                        heapq.heappush(heap, (d + w, v))
+            return [done.get(i, -1) for i in range(n)]
+    - key: one-pass
+      title: One relaxation pass over the edge list
+      kind: incorrect_assumption
+      rationale: Assumes edges are listed in a useful order.
+      expected_outcome: Fails order-trap and generated graphs.
+      code: |
+        def dijkstra(n, edges, src):
+            dist = [None] * n
+            dist[src] = 0
+            for u, v, w in edges:
+                if dist[u] is not None and (dist[v] is None or dist[u] + w < dist[v]):
+                    dist[v] = dist[u] + w
+            return [-1 if d is None else d for d in dist]
+    - key: bellman-ford
+      title: Bellman-Ford
+      kind: inefficient
+      rationale: Correct but O(V * E).
+      expected_outcome: Passes all tests; much slower growth.
+      code: |
+        def dijkstra(n, edges, src):
+            INF = float("inf")
+            dist = [INF] * n
+            dist[src] = 0
+            for _ in range(n - 1):
+                changed = False
+                for u, v, w in edges:
+                    if dist[u] + w < dist[v]:
+                        dist[v] = dist[u] + w
+                        changed = True
+                if not changed:
+                    break
+            return [-1 if d == INF else d for d in dist]
+
+- id: TASK-055
+  slug: smallest-topological-order
+  title: Lexicographically Smallest Topological Order
+  category: algorithms
+  subcategory: graph_traversal
+  difficulty: medium
+  description: >-
+    Nodes are 0..n-1; an edge [u, v] means u must come before v. Return the
+    lexicographically smallest valid ordering, or [] if the graph has a cycle.
+  input_spec: "n: int; edges: list[[u, v]]"
+  output_spec: "list[int]"
+  constraints:
+    - The smallest available node is always chosen next.
+    - A cycle anywhere yields [].
+  expected_behavior: Kahn's algorithm with a min-heap.
+  known_failure_patterns:
+    - id: fifo-queue
+      description: A FIFO queue gives a valid but not the smallest order.
+    - id: partial-on-cycle
+      description: Returning the partial order when a cycle prevents completion.
+  invocation: {entry_point: topo_order}
+  examples:
+    - args: [4, [[0, 1], [0, 2], [1, 3], [2, 3]]]
+      expected: [0, 1, 2, 3]
+  tests:
+    - id: smallest-choice
+      args: [3, [[1, 0]]]
+      expected: [1, 0, 2]
+      tags: [ordering]
+      critical: true
+    - id: cycle
+      args: [2, [[0, 1], [1, 0]]]
+      expected: []
+      tags: [cycle]
+    - id: partial-cycle
+      args: [3, [[0, 1], [1, 2], [2, 1]]]
+      expected: []
+      tags: [cycle]
+      critical: true
+    - id: no-edges
+      args: [3, []]
+      expected: [0, 1, 2]
+      tags: [empty]
+  generated:
+    - named: dag
+      params: {n: 7, density: 0.3}
+      count: 20
+      seed: 55
+  performance:
+    named: perf_dag
+  reference: |
+    import heapq
+
+
+    def topo_order(n: int, edges: list[list[int]]) -> list[int]:
+        indegree = [0] * n
+        out: list[list[int]] = [[] for _ in range(n)]
+        for u, v in edges:
+            out[u].append(v)
+            indegree[v] += 1
+        heap = [i for i in range(n) if indegree[i] == 0]
+        heapq.heapify(heap)
+        order = []
+        while heap:
+            u = heapq.heappop(heap)
+            order.append(u)
+            for v in out[u]:
+                indegree[v] -= 1
+                if indegree[v] == 0:
+                    heapq.heappush(heap, v)
+        return order if len(order) == n else []
+  candidates:
+    - key: heap
+      title: Kahn with heap and dict graph
+      kind: correct
+      rationale: Correct alternative implementation.
+      expected_outcome: Passes all tests.
+      code: |
+        import heapq
+        from collections import defaultdict
+
+
+        def topo_order(n, edges):
+            g = defaultdict(list)
+            deg = [0] * n
+            for u, v in edges:
+                g[u].append(v)
+                deg[v] += 1
+            ready = [i for i, d in enumerate(deg) if d == 0]
+            heapq.heapify(ready)
+            res = []
+            while ready:
+                x = heapq.heappop(ready)
+                res.append(x)
+                for y in g[x]:
+                    deg[y] -= 1
+                    if not deg[y]:
+                        heapq.heappush(ready, y)
+            return res if len(res) == n else []
+    - key: fifo
+      title: FIFO queue
+      kind: edge_case_bug
+      rationale: Produces a valid order that is not the smallest.
+      expected_outcome: Fails smallest-choice.
+      code: |
+        from collections import deque
+
+
+        def topo_order(n, edges):
+            out = [[] for _ in range(n)]
+            deg = [0] * n
+            for u, v in edges:
+                out[u].append(v)
+                deg[v] += 1
+            q = deque(i for i in range(n) if deg[i] == 0)
+            res = []
+            while q:
+                u = q.popleft()
+                res.append(u)
+                for v in out[u]:
+                    deg[v] -= 1
+                    if deg[v] == 0:
+                        q.append(v)
+            return res if len(res) == n else []
+    - key: partial
+      title: Returns partial order on cycles
+      kind: poor_error_handling
+      rationale: Does not report the cycle; callers get an incomplete order.
+      expected_outcome: Fails partial-cycle.
+      code: |
+        import heapq
+
+
+        def topo_order(n, edges):
+            out = [[] for _ in range(n)]
+            deg = [0] * n
+            for u, v in edges:
+                out[u].append(v)
+                deg[v] += 1
+            heap = [i for i in range(n) if deg[i] == 0]
+            heapq.heapify(heap)
+            res = []
+            while heap:
+                u = heapq.heappop(heap)
+                res.append(u)
+                for v in out[u]:
+                    deg[v] -= 1
+                    if deg[v] == 0:
+                        heapq.heappush(heap, v)
+            return res

@@ -1,0 +1,1166 @@
+# Category B - Algorithms: sorting, searching, binary search. Synthetic material.
+
+- id: TASK-031
+  slug: merge-intervals
+  title: Merge Overlapping Intervals
+  category: algorithms
+  subcategory: sorting
+  difficulty: medium
+  description: >-
+    Merge all overlapping intervals and return them sorted by start. Intervals that
+    touch (end == next start) are merged.
+  input_spec: "intervals: list[[start, end]] with start <= end, in any order"
+  output_spec: "list[[start, end]] sorted by start"
+  constraints:
+    - Input is not necessarily sorted.
+    - An interval may contain another completely.
+  expected_behavior: Sort by start, then sweep keeping the maximum end.
+  known_failure_patterns:
+    - id: unsorted-input
+      description: Sweeping without sorting first.
+    - id: contained-interval
+      description: Replacing the end instead of taking max(end, other_end).
+  invocation: {entry_point: merge_intervals}
+  examples:
+    - args: [[[1, 3], [2, 6], [8, 10], [15, 18]]]
+      expected: [[1, 6], [8, 10], [15, 18]]
+  tests:
+    - id: touching
+      args: [[[1, 4], [4, 5]]]
+      expected: [[1, 5]]
+      tags: [boundary]
+    - id: unsorted
+      args: [[[8, 10], [1, 3], [2, 6]]]
+      expected: [[1, 6], [8, 10]]
+      tags: [ordering]
+      critical: true
+    - id: contained
+      args: [[[1, 10], [2, 3]]]
+      expected: [[1, 10]]
+      tags: [regression]
+      critical: true
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: single
+      args: [[[5, 5]]]
+      expected: [[5, 5]]
+      tags: [single]
+  generated:
+    - named: intervals
+      params: {n: 8, span: 40}
+      count: 25
+      seed: 31
+  performance:
+    named: perf_intervals
+  reference: |
+    def merge_intervals(intervals: list[list[int]]) -> list[list[int]]:
+        merged: list[list[int]] = []
+        for start, end in sorted(intervals):
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end])
+        return merged
+  candidates:
+    - key: sort-sweep
+      title: Sort and sweep
+      kind: correct
+      rationale: Expected O(n log n) solution.
+      expected_outcome: Passes all tests.
+      code: |
+        def merge_intervals(intervals):
+            out = []
+            for s, e in sorted(intervals, key=lambda iv: iv[0]):
+                if out and s <= out[-1][1]:
+                    if e > out[-1][1]:
+                        out[-1][1] = e
+                else:
+                    out.append([s, e])
+            return out
+    - key: no-sort
+      title: Sweep without sorting
+      kind: incorrect_assumption
+      rationale: Assumes the input is already sorted, as in the example.
+      expected_outcome: Fails unsorted and many generated cases.
+      code: |
+        def merge_intervals(intervals):
+            out = []
+            for s, e in intervals:
+                if out and s <= out[-1][1]:
+                    out[-1][1] = max(out[-1][1], e)
+                else:
+                    out.append([s, e])
+            return out
+    - key: replace-end
+      title: Overwrites the end
+      kind: edge_case_bug
+      rationale: Shrinks an interval when the next one is contained in it.
+      expected_outcome: Fails contained.
+      code: |
+        def merge_intervals(intervals):
+            out = []
+            for s, e in sorted(intervals):
+                if out and s <= out[-1][1]:
+                    out[-1][1] = e
+                else:
+                    out.append([s, e])
+            return out
+
+- id: TASK-032
+  slug: sort-by-frequency
+  title: Sort by Increasing Frequency
+  category: algorithms
+  subcategory: sorting
+  difficulty: easy
+  description: >-
+    Sort the values by how often they occur (ascending). Values with the same
+    frequency are sorted in decreasing order of value.
+  input_spec: "nums: list[int]"
+  output_spec: "list[int]"
+  constraints:
+    - Tie-break is by descending value.
+  expected_behavior: Count once, then sort with key (count, -value).
+  known_failure_patterns:
+    - id: wrong-tie-break
+      description: Breaking ties by ascending value.
+  invocation: {entry_point: frequency_sort}
+  examples:
+    - args: [[1, 1, 2, 2, 2, 3]]
+      expected: [3, 1, 1, 2, 2, 2]
+  tests:
+    - id: tie
+      args: [[2, 3, 1, 3, 2]]
+      expected: [1, 3, 3, 2, 2]
+      tags: [ordering]
+      critical: true
+    - id: negatives
+      args: [[-1, 1, -6, 4, 5, -6, 1, 4, 1]]
+      expected: [5, -1, 4, 4, -6, -6, 1, 1, 1]
+      tags: [negative]
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+  generated:
+    - args: [{list: {of: {int: [-5, 5]}, len: [0, 15]}}]
+      count: 25
+      seed: 32
+  performance:
+    args: [{list: {of: {int: [0, "$n/10"]}, len: ["$n", "$n"]}}]
+  reference: |
+    from collections import Counter
+
+
+    def frequency_sort(nums: list[int]) -> list[int]:
+        counts = Counter(nums)
+        return sorted(nums, key=lambda x: (counts[x], -x))
+  candidates:
+    - key: counter-key
+      title: Counter with composite key
+      kind: correct
+      rationale: Idiomatic correct solution.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import Counter
+
+
+        def frequency_sort(nums):
+            freq = Counter(nums)
+            nums = sorted(nums, reverse=True)
+            return sorted(nums, key=freq.__getitem__)
+    - key: ascending-ties
+      title: Ascending tie-break
+      kind: edge_case_bug
+      rationale: Misreads the tie-break direction; the first example has no ties.
+      expected_outcome: Fails tie and negatives.
+      code: |
+        from collections import Counter
+
+
+        def frequency_sort(nums):
+            c = Counter(nums)
+            return sorted(nums, key=lambda x: (c[x], x))
+    - key: count-in-key
+      title: nums.count inside the sort key
+      kind: inefficient
+      rationale: Correct but recounts for every element (O(n^2)).
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def frequency_sort(nums):
+            return sorted(nums, key=lambda x: (nums.count(x), -x))
+
+- id: TASK-033
+  slug: kth-largest
+  title: K-th Largest Element
+  category: algorithms
+  subcategory: sorting
+  difficulty: medium
+  description: >-
+    Return the k-th largest element (duplicates count separately: in [3, 3, 1] the
+    2nd largest is 3). Raise ValueError if k is not in 1..len(nums).
+  input_spec: "nums: list[int]; k: int"
+  output_spec: "int"
+  constraints:
+    - Duplicates are counted.
+  expected_behavior: Heap of size k or quickselect.
+  known_failure_patterns:
+    - id: dedupe
+      description: Using set(nums) removes duplicates and shifts the answer.
+    - id: index-error
+      description: Invalid k leaks IndexError.
+  invocation: {entry_point: kth_largest}
+  examples:
+    - args: [[3, 2, 1, 5, 6, 4], 2]
+      expected: 5
+  tests:
+    - id: duplicates
+      args: [[3, 2, 3, 1, 2, 4, 5, 5, 6], 4]
+      expected: 4
+      tags: [duplicates]
+      critical: true
+    - id: single
+      args: [[1], 1]
+      expected: 1
+      tags: [single]
+    - id: negatives
+      args: [[-1, -5, -3], 3]
+      expected: -5
+      tags: [negative]
+    - id: k-too-large
+      args: [[1, 2], 3]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: k-zero
+      args: [[1, 2], 0]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{list: {of: {int: [-10, 10]}, len: [5, 15]}}, {int: [1, 5]}]
+      count: 25
+      seed: 33
+  performance:
+    args: [{list: {of: {int: [-1000000, 1000000]}, len: ["$n", "$n"]}}, {int: ["$n/2", "$n/2"]}]
+  reference: |
+    import heapq
+
+
+    def kth_largest(nums: list[int], k: int) -> int:
+        if not 1 <= k <= len(nums):
+            raise ValueError("k out of range")
+        return heapq.nlargest(k, nums)[-1]
+  candidates:
+    - key: sort-desc
+      title: Sort descending
+      kind: correct
+      rationale: Simple correct O(n log n) solution with validation.
+      expected_outcome: Passes all tests.
+      code: |
+        def kth_largest(nums, k):
+            if k < 1 or k > len(nums):
+                raise ValueError("invalid k")
+            return sorted(nums, reverse=True)[k - 1]
+    - key: dedupe
+      title: Sorts the set of values
+      kind: edge_case_bug
+      rationale: Removes duplicates before ranking.
+      expected_outcome: Fails duplicates.
+      code: |
+        def kth_largest(nums, k):
+            if not 1 <= k <= len(nums):
+                raise ValueError("invalid k")
+            return sorted(set(nums), reverse=True)[k - 1]
+    - key: no-validation
+      title: Negative indexing without validation
+      kind: poor_error_handling
+      rationale: k = 0 silently returns the minimum; k too large raises IndexError.
+      expected_outcome: Fails k-too-large and k-zero.
+      code: |
+        def kth_largest(nums, k):
+            return sorted(nums)[-k]
+    - key: repeated-max
+      title: Remove the maximum k-1 times
+      kind: inefficient
+      rationale: Correct O(n * k) approach.
+      expected_outcome: Passes all tests; quadratic for k ~ n/2.
+      code: |
+        def kth_largest(nums, k):
+            if not 1 <= k <= len(nums):
+                raise ValueError("invalid k")
+            pool = list(nums)
+            for _ in range(k - 1):
+                pool.remove(max(pool))
+            return max(pool)
+
+- id: TASK-034
+  slug: dutch-national-flag
+  title: Sort Colours (Dutch National Flag)
+  category: algorithms
+  subcategory: sorting
+  difficulty: medium
+  description: >-
+    `nums` contains only 0, 1 and 2. Sort it in place in one pass and return the
+    same list object.
+  input_spec: "nums: list[int] with values in {0, 1, 2}"
+  output_spec: "list[int]: the sorted list"
+  constraints:
+    - One pass, O(1) extra space is expected.
+  expected_behavior: Three pointers (low, mid, high); do not advance mid after swapping with high.
+  known_failure_patterns:
+    - id: advance-after-high-swap
+      description: Incrementing mid after swapping with high skips the swapped-in value.
+  invocation: {entry_point: sort_colors}
+  examples:
+    - args: [[2, 0, 2, 1, 1, 0]]
+      expected: [0, 0, 1, 1, 2, 2]
+  tests:
+    - id: one-two-zero
+      args: [[1, 2, 0]]
+      expected: [0, 1, 2]
+      tags: [regression]
+      critical: true
+    - id: empty
+      args: [[]]
+      expected: []
+      tags: [empty]
+    - id: single
+      args: [[1]]
+      expected: [1]
+      tags: [single]
+    - id: all-twos
+      args: [[2, 2, 2]]
+      expected: [2, 2, 2]
+      tags: [duplicates]
+  generated:
+    - args: [{list: {of: {choice: [0, 1, 2]}, len: [0, 15]}}]
+      count: 30
+      seed: 34
+  performance:
+    args: [{list: {of: {choice: [0, 1, 2]}, len: ["$n", "$n"]}}]
+  reference: |
+    def sort_colors(nums: list[int]) -> list[int]:
+        low, mid, high = 0, 0, len(nums) - 1
+        while mid <= high:
+            if nums[mid] == 0:
+                nums[low], nums[mid] = nums[mid], nums[low]
+                low += 1
+                mid += 1
+            elif nums[mid] == 1:
+                mid += 1
+            else:
+                nums[mid], nums[high] = nums[high], nums[mid]
+                high -= 1
+        return nums
+  candidates:
+    - key: counting
+      title: Counting sort
+      kind: correct
+      rationale: Correct two-pass alternative.
+      expected_outcome: Passes all tests.
+      code: |
+        def sort_colors(nums):
+            counts = [nums.count(0), nums.count(1), nums.count(2)]
+            nums[:] = [0] * counts[0] + [1] * counts[1] + [2] * counts[2]
+            return nums
+    - key: mid-advances
+      title: Advances mid after a high swap
+      kind: edge_case_bug
+      rationale: Subtle pointer bug; the public example happens to pass.
+      expected_outcome: Fails one-two-zero and generated cases.
+      code: |
+        def sort_colors(nums):
+            lo, mid, hi = 0, 0, len(nums) - 1
+            while mid <= hi:
+                if nums[mid] == 0:
+                    nums[lo], nums[mid] = nums[mid], nums[lo]
+                    lo += 1
+                elif nums[mid] == 2:
+                    nums[mid], nums[hi] = nums[hi], nums[mid]
+                    hi -= 1
+                mid += 1
+            return nums
+    - key: bubble
+      title: Bubble sort
+      kind: inefficient
+      rationale: Correct O(n^2) general sort.
+      expected_outcome: Passes all tests; quadratic growth.
+      code: |
+        def sort_colors(nums):
+            n = len(nums)
+            for i in range(n):
+                swapped = False
+                for j in range(n - 1 - i):
+                    if nums[j] > nums[j + 1]:
+                        nums[j], nums[j + 1] = nums[j + 1], nums[j]
+                        swapped = True
+                if not swapped:
+                    break
+            return nums
+
+- id: TASK-035
+  slug: find-all-occurrences
+  title: Find All (Overlapping) Occurrences
+  category: algorithms
+  subcategory: searching
+  difficulty: easy
+  description: >-
+    Return the start index of every occurrence of `pattern` in `text`, including
+    overlapping ones. An empty pattern is invalid and raises ValueError.
+  input_spec: "text: str; pattern: str"
+  output_spec: "list[int] in increasing order"
+  constraints:
+    - Overlapping matches are all reported ("aaaa", "aa" -> [0, 1, 2]).
+  expected_behavior: Repeated str.find starting one position after the previous match.
+  known_failure_patterns:
+    - id: non-overlapping
+      description: Advancing by len(pattern) skips overlapping matches.
+    - id: empty-pattern
+      description: An empty pattern matches everywhere; it must be rejected.
+  invocation: {entry_point: find_all}
+  examples:
+    - args: ["abababa", "aba"]
+      expected: [0, 2, 4]
+  tests:
+    - id: overlapping-run
+      args: ["aaaa", "aa"]
+      expected: [0, 1, 2]
+      tags: [regression]
+      critical: true
+    - id: absent
+      args: ["abc", "d"]
+      expected: []
+      tags: [basic]
+    - id: empty-text
+      args: ["", "a"]
+      expected: []
+      tags: [empty]
+    - id: empty-pattern
+      args: ["abc", ""]
+      expect_error: ValueError
+      tags: [invalid]
+    - id: unicode
+      args: ["ñaña", "ña"]
+      expected: [0, 2]
+      tags: [unicode]
+  generated:
+    - args: [{str: {alphabet: "ab", len: [0, 15]}}, {str: {alphabet: "ab", len: [1, 3]}}]
+      count: 25
+      seed: 35
+  performance:
+    args: [{str: {alphabet: "ab", len: ["$n", "$n"]}}, {const: "abab"}]
+  reference: |
+    def find_all(text: str, pattern: str) -> list[int]:
+        if not pattern:
+            raise ValueError("pattern must not be empty")
+        out = []
+        i = text.find(pattern)
+        while i != -1:
+            out.append(i)
+            i = text.find(pattern, i + 1)
+        return out
+  candidates:
+    - key: slice-compare
+      title: Compare every slice
+      kind: correct
+      rationale: Correct O(n * m) scan; acceptable for short patterns.
+      expected_outcome: Passes all tests.
+      code: |
+        def find_all(text, pattern):
+            if pattern == "":
+                raise ValueError("empty pattern")
+            m = len(pattern)
+            return [i for i in range(len(text) - m + 1) if text[i:i + m] == pattern]
+    - key: skip-match
+      title: Skips past each match
+      kind: edge_case_bug
+      rationale: Reports only non-overlapping matches.
+      expected_outcome: Fails the example and overlapping-run.
+      code: |
+        def find_all(text, pattern):
+            if not pattern:
+                raise ValueError("empty pattern")
+            out, i = [], text.find(pattern)
+            while i != -1:
+                out.append(i)
+                i = text.find(pattern, i + len(pattern))
+            return out
+    - key: regex-unvalidated
+      title: re.finditer with lookahead, no validation
+      kind: poor_error_handling
+      rationale: Correct for valid patterns but accepts an empty pattern silently.
+      expected_outcome: Fails empty-pattern (returns every index).
+      code: |
+        import re
+
+
+        def find_all(text, pattern):
+            return [m.start() for m in re.finditer("(?=" + re.escape(pattern) + ")", text)]
+
+- id: TASK-036
+  slug: majority-element
+  title: Majority Element (or None)
+  category: algorithms
+  subcategory: searching
+  difficulty: easy
+  description: >-
+    Return the element that occurs more than len(nums) / 2 times, or None if no such
+    element exists.
+  input_spec: "nums: list[int]"
+  output_spec: "int | None"
+  constraints:
+    - A majority is strictly more than half.
+  expected_behavior: Boyer-Moore voting followed by a verification pass.
+  known_failure_patterns:
+    - id: unverified-vote
+      description: Returning the Boyer-Moore candidate without checking it is a majority.
+  invocation: {entry_point: majority_element}
+  examples:
+    - args: [[3, 2, 3]]
+      expected: 3
+    - args: [[2, 2, 1, 1, 1, 2, 2]]
+      expected: 2
+  tests:
+    - id: no-majority
+      args: [[1, 2, 3]]
+      expected: null
+      tags: [regression]
+      critical: true
+    - id: exactly-half
+      args: [[1, 1, 2, 2]]
+      expected: null
+      tags: [boundary]
+      critical: true
+    - id: empty
+      args: [[]]
+      expected: null
+      tags: [empty]
+    - id: single
+      args: [[7]]
+      expected: 7
+      tags: [single]
+  generated:
+    - args: [{list: {of: {int: [0, 2]}, len: [0, 12]}}]
+      count: 30
+      seed: 36
+  performance:
+    args: [{list: {of: {choice: [1, 1, 2]}, len: ["$n", "$n"]}}]
+  reference: |
+    def majority_element(nums: list[int]) -> int | None:
+        candidate, count = None, 0
+        for x in nums:
+            if count == 0:
+                candidate = x
+            count += 1 if x == candidate else -1
+        if candidate is not None and nums.count(candidate) * 2 > len(nums):
+            return candidate
+        return None
+  candidates:
+    - key: counter
+      title: Counter-based check
+      kind: correct
+      rationale: Correct O(n) with extra memory.
+      expected_outcome: Passes all tests.
+      code: |
+        from collections import Counter
+
+
+        def majority_element(nums):
+            if not nums:
+                return None
+            value, count = Counter(nums).most_common(1)[0]
+            return value if count > len(nums) // 2 else None
+    - key: unverified
+      title: Boyer-Moore without verification
+      kind: incorrect_assumption
+      rationale: Assumes a majority always exists, as in the classic problem.
+      expected_outcome: Fails no-majority and exactly-half.
+      code: |
+        def majority_element(nums):
+            cand, cnt = None, 0
+            for x in nums:
+                if cnt == 0:
+                    cand = x
+                cnt += 1 if x == cand else -1
+            return cand
+    - key: count-each
+      title: Count every element
+      kind: inefficient
+      rationale: Correct O(n^2) approach.
+      expected_outcome: Passes all tests; quadratic growth when no early exit.
+      code: |
+        def majority_element(nums):
+            for x in nums:
+                if nums.count(x) > len(nums) / 2:
+                    return x
+            return None
+
+- id: TASK-037
+  slug: search-2d-matrix
+  title: Search a Sorted 2D Matrix
+  category: algorithms
+  subcategory: searching
+  difficulty: medium
+  description: >-
+    Each row is sorted and each row's first value is greater than the previous row's
+    last value. Return True if `target` is in the matrix. Rows and columns need not
+    be equal in number.
+  input_spec: "matrix: list[list[int]]; target: int"
+  output_spec: "bool"
+  constraints:
+    - The matrix may be empty or contain an empty row.
+  expected_behavior: Binary search over the virtual flattened array (divmod by column count).
+  known_failure_patterns:
+    - id: wrong-divisor
+      description: Mapping a flat index with the row count instead of the column count.
+  invocation: {entry_point: search_matrix}
+  examples:
+    - args: [[[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], 3]
+      expected: true
+    - args: [[[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], 13]
+      expected: false
+  tests:
+    - id: last-element
+      args: [[[1, 3, 5, 7], [10, 11, 16, 20], [23, 30, 34, 60]], 60]
+      expected: true
+      tags: [boundary]
+      critical: true
+    - id: empty
+      args: [[], 1]
+      expected: false
+      tags: [empty]
+    - id: empty-row
+      args: [[[]], 1]
+      expected: false
+      tags: [empty]
+    - id: tall
+      args: [[[1], [3], [5], [7]], 7]
+      expected: true
+      tags: [boundary]
+      critical: true
+    - id: wide
+      args: [[[1, 2, 3, 4, 5, 6]], 6]
+      expected: true
+      tags: [boundary]
+  reference: |
+    def search_matrix(matrix: list[list[int]], target: int) -> bool:
+        if not matrix or not matrix[0]:
+            return False
+        cols = len(matrix[0])
+        lo, hi = 0, len(matrix) * cols - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            value = matrix[mid // cols][mid % cols]
+            if value == target:
+                return True
+            if value < target:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return False
+  candidates:
+    - key: row-then-column
+      title: Binary search on rows, then on the row
+      kind: correct
+      rationale: Correct two-stage binary search using bisect.
+      expected_outcome: Passes all tests.
+      code: |
+        from bisect import bisect_left, bisect_right
+
+
+        def search_matrix(matrix, target):
+            if not matrix or not matrix[0]:
+                return False
+            r = bisect_right([row[0] for row in matrix], target) - 1
+            if r < 0:
+                return False
+            row = matrix[r]
+            i = bisect_left(row, target)
+            return i < len(row) and row[i] == target
+    - key: wrong-divisor
+      title: Divides by the number of rows
+      kind: edge_case_bug
+      rationale: Only correct for square matrices.
+      expected_outcome: Fails the 3x4 examples or tall/wide matrices.
+      code: |
+        def search_matrix(matrix, target):
+            if not matrix or not matrix[0]:
+                return False
+            rows, cols = len(matrix), len(matrix[0])
+            lo, hi = 0, rows * cols - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                r, c = divmod(mid, rows)
+                if r >= rows or c >= cols:
+                    return False
+                v = matrix[r][c]
+                if v == target:
+                    return True
+                if v < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return False
+    - key: flatten-in
+      title: Flatten and use `in`
+      kind: inefficient
+      rationale: Correct but O(rows * cols) and ignores the ordering.
+      expected_outcome: Passes all tests.
+      code: |
+        def search_matrix(matrix, target):
+            return any(target in row for row in matrix)
+
+- id: TASK-038
+  slug: binary-search
+  title: Binary Search
+  category: algorithms
+  subcategory: binary_search
+  difficulty: easy
+  description: Return the index of `target` in the sorted list of distinct integers, or -1.
+  input_spec: "nums: sorted list[int] (distinct); target: int"
+  output_spec: "int"
+  constraints:
+    - O(log n) is expected.
+  expected_behavior: Closed-interval binary search (lo <= hi).
+  known_failure_patterns:
+    - id: open-interval-bug
+      description: while lo < hi with hi = len - 1 never examines the last candidate.
+    - id: linear-scan
+      description: Linear search is O(n).
+  invocation: {entry_point: binary_search}
+  examples:
+    - args: [[-1, 0, 3, 5, 9, 12], 9]
+      expected: 4
+    - args: [[-1, 0, 3, 5, 9, 12], 2]
+      expected: -1
+  tests:
+    - id: empty
+      args: [[], 3]
+      expected: -1
+      tags: [empty]
+    - id: single-hit
+      args: [[5], 5]
+      expected: 0
+      tags: [single]
+      critical: true
+    - id: last
+      args: [[1, 2, 3, 4], 4]
+      expected: 3
+      tags: [boundary]
+      critical: true
+    - id: first
+      args: [[1, 2, 3, 4], 1]
+      expected: 0
+      tags: [boundary]
+    - id: below-range
+      args: [[1, 2, 3], -100]
+      expected: -1
+      tags: [negative]
+  generated:
+    - named: sorted_with_target
+      params: {n: 15, lo: -50, hi: 50}
+      count: 30
+      seed: 38
+  performance:
+    named: perf_sorted_with_target
+  reference: |
+    def binary_search(nums: list[int], target: int) -> int:
+        lo, hi = 0, len(nums) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if nums[mid] == target:
+                return mid
+            if nums[mid] < target:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return -1
+  candidates:
+    - key: bisect
+      title: bisect_left
+      kind: correct
+      rationale: Uses the standard library correctly.
+      expected_outcome: Passes all tests.
+      code: |
+        from bisect import bisect_left
+
+
+        def binary_search(nums, target):
+            i = bisect_left(nums, target)
+            return i if i < len(nums) and nums[i] == target else -1
+    - key: lo-less-than-hi
+      title: Open-interval loop with closed bounds
+      kind: edge_case_bug
+      rationale: Mixes interval conventions; misses the last remaining element.
+      expected_outcome: Fails single-hit and last.
+      code: |
+        def binary_search(nums, target):
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[mid] < target:
+                    lo = mid + 1
+                else:
+                    hi = mid - 1
+            return -1
+    - key: linear
+      title: Linear scan
+      kind: inefficient
+      rationale: Correct but O(n); shows a growth-rate difference.
+      expected_outcome: Passes all tests; linear instead of logarithmic growth.
+      code: |
+        def binary_search(nums, target):
+            for i, v in enumerate(nums):
+                if v == target:
+                    return i
+            return -1
+
+- id: TASK-039
+  slug: first-last-position
+  title: First and Last Position in a Sorted List
+  category: algorithms
+  subcategory: binary_search
+  difficulty: medium
+  description: >-
+    Return [first, last] indices of `target` in a sorted list (with duplicates),
+    or [-1, -1] if absent. O(log n) is expected even when every value is equal.
+  input_spec: "nums: sorted list[int]; target: int"
+  output_spec: "list[int] of two indices"
+  constraints:
+    - The list may consist entirely of the target value.
+  expected_behavior: Two binary searches (bisect_left and bisect_right - 1).
+  known_failure_patterns:
+    - id: linear-expansion
+      description: Finding one match and expanding linearly is O(n) for long runs.
+    - id: bisect-right-off-by-one
+      description: Returning bisect_right without subtracting one.
+  invocation: {entry_point: search_range}
+  examples:
+    - args: [[5, 7, 7, 8, 8, 10], 8]
+      expected: [3, 4]
+    - args: [[5, 7, 7, 8, 8, 10], 6]
+      expected: [-1, -1]
+  tests:
+    - id: empty
+      args: [[], 0]
+      expected: [-1, -1]
+      tags: [empty]
+    - id: single
+      args: [[1], 1]
+      expected: [0, 0]
+      tags: [single]
+      critical: true
+    - id: all-equal
+      args: [[2, 2, 2, 2], 2]
+      expected: [0, 3]
+      tags: [duplicates]
+  generated:
+    - args: [{list: {of: {int: [0, 6]}, len: [0, 15], sorted: true}}, {int: [0, 6]}]
+      count: 25
+      seed: 39
+  performance:
+    args: [{list: {of: {const: 7}, len: ["$n", "$n"]}}, {const: 7}]
+    note: Every element equals the target; linear expansion degrades to O(n).
+  reference: |
+    from bisect import bisect_left, bisect_right
+
+
+    def search_range(nums: list[int], target: int) -> list[int]:
+        left = bisect_left(nums, target)
+        if left == len(nums) or nums[left] != target:
+            return [-1, -1]
+        return [left, bisect_right(nums, target) - 1]
+  candidates:
+    - key: two-searches
+      title: Hand-written lower/upper bound
+      kind: correct
+      rationale: Correct without the bisect module.
+      expected_outcome: Passes all tests.
+      code: |
+        def search_range(nums, target):
+            def bound(strict):
+                lo, hi = 0, len(nums)
+                while lo < hi:
+                    mid = (lo + hi) // 2
+                    if nums[mid] < target or (strict and nums[mid] == target):
+                        lo = mid + 1
+                    else:
+                        hi = mid
+                return lo
+
+            first = bound(False)
+            if first == len(nums) or nums[first] != target:
+                return [-1, -1]
+            return [first, bound(True) - 1]
+    - key: expand
+      title: Find one, expand linearly
+      kind: inefficient
+      rationale: Correct output, O(n) worst case.
+      expected_outcome: Passes all tests; linear growth on the all-equal workload.
+      code: |
+        from bisect import bisect_left
+
+
+        def search_range(nums, target):
+            i = bisect_left(nums, target)
+            if i == len(nums) or nums[i] != target:
+                return [-1, -1]
+            j = i
+            while j + 1 < len(nums) and nums[j + 1] == target:
+                j += 1
+            return [i, j]
+    - key: upper-off-by-one
+      title: bisect_right without -1
+      kind: edge_case_bug
+      rationale: Off-by-one on the upper bound.
+      expected_outcome: Fails every test where the target is present.
+      code: |
+        from bisect import bisect_left, bisect_right
+
+
+        def search_range(nums, target):
+            lo = bisect_left(nums, target)
+            if lo >= len(nums) or nums[lo] != target:
+                return [-1, -1]
+            return [lo, bisect_right(nums, target)]
+
+- id: TASK-040
+  slug: search-rotated-array
+  title: Search in a Rotated Sorted Array
+  category: algorithms
+  subcategory: binary_search
+  difficulty: medium
+  description: >-
+    A sorted list of distinct integers was rotated at an unknown pivot. Return the
+    index of `target`, or -1, in O(log n).
+  input_spec: "nums: rotated sorted list[int] (distinct); target: int"
+  output_spec: "int"
+  constraints:
+    - The rotation may be zero (already sorted).
+  expected_behavior: Binary search deciding which half is sorted with nums[lo] <= nums[mid].
+  known_failure_patterns:
+    - id: strict-half-test
+      description: Using nums[lo] < nums[mid] mis-classifies two-element ranges.
+  invocation: {entry_point: search_rotated}
+  examples:
+    - args: [[4, 5, 6, 7, 0, 1, 2], 0]
+      expected: 4
+    - args: [[4, 5, 6, 7, 0, 1, 2], 3]
+      expected: -1
+  tests:
+    - id: two-elements
+      args: [[3, 1], 1]
+      expected: 1
+      tags: [boundary]
+      critical: true
+    - id: single-miss
+      args: [[1], 0]
+      expected: -1
+      tags: [single]
+    - id: not-rotated
+      args: [[1, 2, 3], 3]
+      expected: 2
+      tags: [boundary]
+    - id: pivot-target
+      args: [[5, 1, 3], 5]
+      expected: 0
+      tags: [boundary]
+      critical: true
+    - id: empty
+      args: [[], 1]
+      expected: -1
+      tags: [empty]
+  performance:
+    named: perf_rotated
+  reference: |
+    def search_rotated(nums: list[int], target: int) -> int:
+        lo, hi = 0, len(nums) - 1
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            if nums[mid] == target:
+                return mid
+            if nums[lo] <= nums[mid]:
+                if nums[lo] <= target < nums[mid]:
+                    hi = mid - 1
+                else:
+                    lo = mid + 1
+            elif nums[mid] < target <= nums[hi]:
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        return -1
+  candidates:
+    - key: find-pivot
+      title: Find pivot, then binary search
+      kind: correct
+      rationale: Correct two-phase approach.
+      expected_outcome: Passes all tests.
+      code: |
+        from bisect import bisect_left
+
+
+        def search_rotated(nums, target):
+            if not nums:
+                return -1
+            lo, hi = 0, len(nums) - 1
+            while lo < hi:
+                mid = (lo + hi) // 2
+                if nums[mid] > nums[hi]:
+                    lo = mid + 1
+                else:
+                    hi = mid
+            pivot = lo
+            ordered = nums[pivot:] + nums[:pivot]
+            i = bisect_left(ordered, target)
+            if i < len(ordered) and ordered[i] == target:
+                return (i + pivot) % len(nums)
+            return -1
+    - key: strict-compare
+      title: Strict comparison for the sorted half
+      kind: edge_case_bug
+      rationale: One-character bug that only shows on short ranges.
+      expected_outcome: Fails two-elements.
+      code: |
+        def search_rotated(nums, target):
+            lo, hi = 0, len(nums) - 1
+            while lo <= hi:
+                mid = (lo + hi) // 2
+                if nums[mid] == target:
+                    return mid
+                if nums[lo] < nums[mid]:
+                    if nums[lo] <= target < nums[mid]:
+                        hi = mid - 1
+                    else:
+                        lo = mid + 1
+                else:
+                    if nums[mid] < target <= nums[hi]:
+                        lo = mid + 1
+                    else:
+                        hi = mid - 1
+            return -1
+    - key: linear
+      title: list.index
+      kind: inefficient
+      rationale: Correct but O(n).
+      expected_outcome: Passes all tests; linear growth.
+      code: |
+        def search_rotated(nums, target):
+            try:
+                return nums.index(target)
+            except ValueError:
+                return -1
+
+- id: TASK-041
+  slug: integer-square-root
+  title: Integer Square Root
+  category: algorithms
+  subcategory: binary_search
+  difficulty: medium
+  description: >-
+    Return floor(sqrt(n)) exactly for a non-negative integer n of arbitrary size.
+    Raise ValueError for negative n.
+  input_spec: "n: int (may exceed 10^30)"
+  output_spec: "int"
+  constraints:
+    - Results must be exact for very large integers.
+  expected_behavior: Integer binary search or Newton's method on integers (or math.isqrt).
+  known_failure_patterns:
+    - id: float-sqrt
+      description: int(math.sqrt(n)) is wrong for large n because of float rounding.
+    - id: bad-upper-bound
+      description: Searching up to n // 2 fails for n = 1.
+  invocation: {entry_point: isqrt}
+  examples:
+    - args: [8]
+      expected: 2
+    - args: [16]
+      expected: 4
+  tests:
+    - id: zero
+      args: [0]
+      expected: 0
+      tags: [boundary]
+    - id: one
+      args: [1]
+      expected: 1
+      tags: [boundary]
+      critical: true
+    - id: big-square
+      args: [1000000000000000000000000000000]
+      expected: 1000000000000000
+      tags: [large]
+    - id: big-below-square
+      args: [999999999999999999999999999999]
+      expected: 999999999999999
+      tags: [precision]
+      critical: true
+    - id: big-above-square
+      args: [1000000000000002000000000000000]
+      expected: 1000000000000000
+      tags: [precision]
+    - id: negative
+      args: [-4]
+      expect_error: ValueError
+      tags: [invalid]
+  generated:
+    - args: [{int: [0, 100000]}]
+      count: 20
+      seed: 41
+  reference: |
+    def isqrt(n: int) -> int:
+        if n < 0:
+            raise ValueError("n must be non-negative")
+        if n < 2:
+            return n
+        x = 1 << ((n.bit_length() + 1) // 2)
+        while True:
+            y = (x + n // x) // 2
+            if y >= x:
+                return x
+            x = y
+  candidates:
+    - key: math-isqrt
+      title: math.isqrt
+      kind: correct
+      rationale: Uses the exact standard library function.
+      expected_outcome: Passes all tests.
+      code: |
+        import math
+
+
+        def isqrt(n):
+            if n < 0:
+                raise ValueError("negative input")
+            return math.isqrt(n)
+    - key: float-sqrt
+      title: int(math.sqrt(n))
+      kind: incorrect_assumption
+      rationale: Assumes floats are exact; correct for small inputs only.
+      expected_outcome: Fails big-below-square and big-above-square.
+      code: |
+        import math
+
+
+        def isqrt(n):
+            if n < 0:
+                raise ValueError("negative input")
+            return int(math.sqrt(n))
+    - key: half-bound
+      title: Binary search up to n // 2
+      kind: edge_case_bug
+      rationale: Upper bound is too small for n = 1.
+      expected_outcome: Fails one.
+      code: |
+        def isqrt(n):
+            if n < 0:
+                raise ValueError("negative input")
+            lo, hi = 0, n // 2
+            while lo < hi:
+                mid = (lo + hi + 1) // 2
+                if mid * mid <= n:
+                    lo = mid
+                else:
+                    hi = mid - 1
+            return lo

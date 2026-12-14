@@ -40,7 +40,12 @@ jobs:
       - name: Validate dataset sources
         run: aicb dataset validate
       - name: Tests (SQLite, Docker sandbox)
-        run: pytest -m "not slow" --cov=aicb --cov-report=term-missing:skip-covered
+        run: |
+          set -o pipefail
+          pytest -m "not slow" --cov=aicb --cov-report=term-missing:skip-covered 2>&1 | tee pytest.log
+      - name: Publish failure details as annotations
+        if: failure()
+        run: grep -E "^E |^FAILED|^ERROR" pytest.log | head -40 | sed 's/^/::error title=pytest::/' || true
 
   api-postgres:
     name: API tests on PostgreSQL
@@ -90,7 +95,12 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: aicb sandbox build
       - name: Every flawed candidate is detected, every correct one passes
-        run: pytest -m slow
+        run: |
+          set -o pipefail
+          pytest -m slow 2>&1 | tee pytest.log
+      - name: Publish failure details as annotations
+        if: failure()
+        run: grep -E "^E |^FAILED|^ERROR" pytest.log | head -40 | sed 's/^/::error title=pytest::/' || true
 
   frontend:
     name: Frontend (typecheck, build)

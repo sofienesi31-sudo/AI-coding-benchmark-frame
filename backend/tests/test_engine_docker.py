@@ -43,14 +43,14 @@ def test_known_bugs_detected_in_each_category(compiled: CompiledDataset, docker_
     assert len(tasks) == 5
     with ThreadPoolExecutor(max_workers=4) as pool:
         problems = [p for ps in pool.map(lambda t: _check_candidates(t, docker_executor), tasks) for p in ps]
-    assert problems == []
+    assert not problems, "\n".join(problems)
 
 
 @pytest.mark.slow
 def test_known_bugs_detected_in_full_dataset(compiled: CompiledDataset, docker_executor: DockerExecutor) -> None:
     with ThreadPoolExecutor(max_workers=4) as pool:
         problems = [p for ps in pool.map(lambda t: _check_candidates(t, docker_executor), compiled.tasks) for p in ps]
-    assert problems == []
+    assert not problems, "\n".join(problems)
 
 
 def test_ranking_and_performance_on_two_sum(

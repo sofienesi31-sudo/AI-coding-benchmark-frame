@@ -43,7 +43,7 @@ _TaskLoader.add_implicit_resolver("tag:yaml.org,2002:float", _FLOAT_RE, list("-+
 
 def load_yaml(path: Path) -> Any:
     with path.open(encoding="utf-8") as handle:
-        return yaml.load(handle, Loader=_TaskLoader)  # noqa: S506 - SafeLoader subclass
+        return yaml.load(handle, Loader=_TaskLoader)
 
 
 def load_task_specs(tasks_dir: Path) -> list[TaskSpec]:

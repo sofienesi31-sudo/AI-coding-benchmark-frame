@@ -32,6 +32,7 @@ from typing import Any
 
 from hypothesis import HealthCheck, Phase, given, settings
 from hypothesis import strategies as st
+from hypothesis.strategies import SearchStrategy
 
 from aicb.serialization import canonical_json, encode
 
@@ -157,6 +158,10 @@ def gen_value(spec: Any, rng: random.Random, n: int | None = None) -> Any:
 # --------------------------------------------------------------------------------------
 
 
+def _sort_values(values: list[Any], descending: bool) -> list[Any]:
+    return sorted(values, reverse=descending)
+
+
 def to_strategy(spec: Any) -> st.SearchStrategy[Any]:
     if not isinstance(spec, dict) or len(spec.keys() - {"round"}) != 1:
         raise GeneratorError(f"invalid DSL node {spec!r}")
@@ -165,13 +170,11 @@ def to_strategy(spec: Any) -> st.SearchStrategy[Any]:
     if kind == "int":
         return st.integers(min_value=int(body[0]), max_value=int(body[1]))
     if kind == "float":
-        strat = st.floats(
-            min_value=float(body[0]), max_value=float(body[1]), allow_nan=False, allow_infinity=False
-        )
+        floats = st.floats(min_value=float(body[0]), max_value=float(body[1]), allow_nan=False, allow_infinity=False)
         if "round" in spec:
             digits = spec["round"]
-            strat = strat.map(lambda x: round(x, digits))
-        return strat
+            return floats.map(lambda x: round(x, digits))
+        return floats
     if kind == "bool":
         return st.booleans()
     if kind == "choice":
@@ -184,10 +187,13 @@ def to_strategy(spec: Any) -> st.SearchStrategy[Any]:
     if kind == "list":
         lo, hi = body.get("len", [0, 10])
         unique_by = (lambda x: canonical_json(encode(x))) if body.get("unique") else None
-        strat = st.lists(to_strategy(body["of"]), min_size=int(lo), max_size=int(hi), unique_by=unique_by)
+        lists: SearchStrategy[list[Any]] = st.lists(
+            to_strategy(body["of"]), min_size=int(lo), max_size=int(hi), unique_by=unique_by
+        )
         if body.get("sorted"):
-            return strat.map(lambda xs: sorted(xs, reverse=body["sorted"] == "desc"))
-        return strat
+            descending = body["sorted"] == "desc"
+            return lists.map(lambda xs: _sort_values(xs, descending))
+        return lists
     if kind == "seq":
         return st.tuples(*(to_strategy(s) for s in body)).map(list)
     if kind == "dict":
@@ -265,9 +271,7 @@ def _sorted_with_target(
 
 
 @named("undirected_graph")
-def _undirected_graph(
-    rng: random.Random, n: int = 10, density: float = 0.2, connected: bool = False
-) -> list[Any]:
+def _undirected_graph(rng: random.Random, n: int = 10, density: float = 0.2, connected: bool = False) -> list[Any]:
     edges: set[tuple[int, int]] = set()
     if connected:
         for v in range(1, n):
@@ -295,9 +299,7 @@ def _dag(rng: random.Random, n: int = 10, density: float = 0.2) -> list[Any]:
 
 
 @named("weighted_graph")
-def _weighted_graph(
-    rng: random.Random, n: int = 10, extra_edges: int = 15, max_w: int = 20
-) -> list[Any]:
+def _weighted_graph(rng: random.Random, n: int = 10, extra_edges: int = 15, max_w: int = 20) -> list[Any]:
     edges: dict[tuple[int, int], int] = {}
     for v in range(1, n):
         u = rng.randrange(v)
@@ -533,7 +535,7 @@ def _skewed_tree(rng: random.Random, n: int = 1500) -> list[Any]:
 
 @named("perf_grid")
 def _perf_grid(rng: random.Random, n: int, p: float = 0.45) -> list[Any]:
-    side = max(1, int(n ** 0.5))
+    side = max(1, int(n**0.5))
     return _grid(rng, rows=side, cols=side, p=p)
 
 

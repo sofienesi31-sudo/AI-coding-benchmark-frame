@@ -101,9 +101,7 @@ class OpaqueValue:
 
     def __eq__(self, other: object) -> bool:
         return (
-            isinstance(other, OpaqueValue)
-            and other.repr_text == self.repr_text
-            and other.type_name == self.type_name
+            isinstance(other, OpaqueValue) and other.repr_text == self.repr_text and other.type_name == self.type_name
         )
 
     def __hash__(self) -> int:

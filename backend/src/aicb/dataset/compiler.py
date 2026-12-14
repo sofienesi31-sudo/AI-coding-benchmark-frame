@@ -17,7 +17,7 @@ import random
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from aicb import __version__
 from aicb.dataset.generators import generate_args, hypothesis_examples
@@ -49,9 +49,16 @@ def perf_workload_args(task_id: str, perf: Any, size: int) -> list[Any]:
     return generate_args(args=perf.args, named_gen=perf.named, params=perf.params, rng=rng, n=size)
 
 
-def _authored_cases(spec: TaskSpec) -> list[tuple[TestCaseSpec, str, str]]:
-    out = []
-    for visibility, items, prefix in (("public", spec.examples, "public"), ("hidden", spec.tests, "hidden")):
+Visibility = Literal["public", "hidden"]
+
+
+def _authored_cases(spec: TaskSpec) -> list[tuple[TestCaseSpec, Visibility, str]]:
+    out: list[tuple[TestCaseSpec, Visibility, str]] = []
+    groups: tuple[tuple[Visibility, list[Any], str], ...] = (
+        ("public", spec.examples, "public"),
+        ("hidden", spec.tests, "hidden"),
+    )
+    for visibility, items, prefix in groups:
         for i, case in enumerate(items, start=1):
             out.append((case, visibility, case.id or f"{prefix}-{i:02d}"))
     return out
@@ -123,10 +130,16 @@ def compile_task(spec: TaskSpec, executor: Executor) -> CompiledTask:
                 problems.append(f"{cid}: reference disagrees with authored expectation: {check.reason}")
         cases.append(
             CompiledTestCase(
-                id=cid, visibility=visibility, description=case.description, tags=case.tags or ["basic"],
-                critical=case.critical, args=encode(case.args), kwargs=encode(case.kwargs),
+                id=cid,
+                visibility=visibility,
+                description=case.description,
+                tags=case.tags or ["basic"],
+                critical=case.critical,
+                args=encode(case.args),
+                kwargs=encode(case.kwargs),
                 expected=None if case.expect_error else encode(decode(case.expected)),
-                expect_error=case.expect_error, expected_source="authored",
+                expect_error=case.expect_error,
+                expected_source="authored",
                 timeout_s=case.timeout_s or timeout,
             )
         )
@@ -143,9 +156,17 @@ def compile_task(spec: TaskSpec, executor: Executor) -> CompiledTask:
             continue
         cases.append(
             CompiledTestCase(
-                id=cid, visibility="hidden", description=gen.description, tags=gen.tags,
-                critical=gen.critical, args=encode(args), kwargs={}, expected=expected,
-                expect_error=expect_error, expected_source="reference", timeout_s=timeout,
+                id=cid,
+                visibility="hidden",
+                description=gen.description,
+                tags=gen.tags,
+                critical=gen.critical,
+                args=encode(args),
+                kwargs={},
+                expected=expected,
+                expect_error=expect_error,
+                expected_source="reference",
+                timeout_s=timeout,
             )
         )
     if problems:
@@ -156,14 +177,22 @@ def compile_task(spec: TaskSpec, executor: Executor) -> CompiledTask:
         perf = spec.performance
         workloads = [
             CompiledWorkload(
-                id=f"n={size}", size=size, seed=perf.seed,
+                id=f"n={size}",
+                size=size,
+                seed=perf.seed,
                 input_sha256=sha256_of(encode(perf_workload_args(spec.id, perf, size))),
             )
             for size in perf.sizes
         ]
         performance = CompiledPerformance(
-            args=perf.args, named=perf.named, params=perf.params, seed=perf.seed, repeats=perf.repeats,
-            timeout_s=perf.timeout_s, note=perf.note, workloads=workloads,
+            args=perf.args,
+            named=perf.named,
+            params=perf.params,
+            seed=perf.seed,
+            repeats=perf.repeats,
+            timeout_s=perf.timeout_s,
+            note=perf.note,
+            workloads=workloads,
         )
 
     body: dict[str, Any] = {

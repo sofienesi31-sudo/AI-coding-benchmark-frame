@@ -9,6 +9,7 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from typing import Any
 
 from aicb.config import HARNESS_DIR, get_settings
 
@@ -79,7 +80,7 @@ def cmd_dataset_verify(args: argparse.Namespace) -> int:
     problems: list[str] = []
     lines: list[str] = []
 
-    def work(spec):  # type: ignore[no-untyped-def]
+    def work(spec: Any) -> Any:
         try:
             task = compile_task(spec, executor)
         except CompileError as exc:
@@ -151,18 +152,25 @@ def cmd_evaluate(args: argparse.Namespace) -> int:
     keys = set(args.candidates.split(",")) if args.candidates else None
     cands = [(c.key, c.code) for c in task.candidates if keys is None or c.key in keys]
     reference, results = evaluate_task(
-        task, cands, get_executor(args.executor), run_perf=not args.no_perf, run_static=not args.no_static,
+        task,
+        cands,
+        get_executor(args.executor),
+        run_perf=not args.no_perf,
+        run_static=not args.no_static,
         progress=lambda m: print("evaluating", m, file=sys.stderr),
     )
     scored = score_task(task, reference, results, ScoringConfig())
     for row in scored:
         c = row.evaluation.counts
-        print(f"#{row.rank} {row.evaluation.candidate_key:22s} tier={row.tier} "
-              f"tests={c.get('passed', 0)}/{c.get('total', 0)} composite={row.composite}")
+        print(
+            f"#{row.rank} {row.evaluation.candidate_key:22s} tier={row.tier} "
+            f"tests={c.get('passed', 0)}/{c.get('total', 0)} composite={row.composite}"
+        )
         print(f"     {row.explanation}")
     if args.json:
-        Path(args.json).write_text(json.dumps([r.model_dump(mode='json') for r in scored], indent=1, ensure_ascii=False),
-                                   encoding="utf-8")
+        Path(args.json).write_text(
+            json.dumps([r.model_dump(mode="json") for r in scored], indent=1, ensure_ascii=False), encoding="utf-8"
+        )
     return 0
 
 
@@ -183,7 +191,7 @@ def cmd_worker(args: argparse.Namespace) -> int:
 def cmd_db_init(args: argparse.Namespace) -> int:
     from aicb.db.bootstrap import bootstrap
 
-    summary = bootstrap(import_dataset=not args.no_dataset)
+    summary = bootstrap(import_dataset_files=not args.no_dataset)
     print(json.dumps(summary, indent=1))
     return 0
 
@@ -245,7 +253,9 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
-    logging.basicConfig(level=logging.INFO if args.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s")
+    logging.basicConfig(
+        level=logging.INFO if args.verbose else logging.WARNING, format="%(levelname)s %(name)s: %(message)s"
+    )
     return int(args.func(args) or 0)
 
 

@@ -40,24 +40,33 @@ COMPONENTS = ("correctness", "performance", "memory", "static_quality", "coverag
 class ScoringConfig(BaseModel):
     """Weights and thresholds. Every value is reported alongside the scores it produced."""
 
-    weights: dict[str, float] = Field(default_factory=lambda: {
-        "correctness": 0.45,
-        "performance": 0.15,
-        "memory": 0.05,
-        "static_quality": 0.10,
-        "coverage": 0.05,
-        "human_review": 0.20,
-    })
+    weights: dict[str, float] = Field(
+        default_factory=lambda: {
+            "correctness": 0.45,
+            "performance": 0.15,
+            "memory": 0.05,
+            "static_quality": 0.10,
+            "coverage": 0.05,
+            "human_review": 0.20,
+        }
+    )
     critical_test_weight: float = 2.0
     min_weighted_pass_rate: float = 0.5
     # Performance / memory: ratio to the reference at the same size.
     time_ratio_free: float = 1.25
     memory_ratio_free: float = 1.5
     # Static quality deductions per finding.
-    static_deductions: dict[str, float] = Field(default_factory=lambda: {
-        "error": 15.0, "warning": 5.0, "style": 1.0, "info": 0.0,
-        "high": 20.0, "medium": 10.0, "low": 3.0,
-    })
+    static_deductions: dict[str, float] = Field(
+        default_factory=lambda: {
+            "error": 15.0,
+            "warning": 5.0,
+            "style": 1.0,
+            "info": 0.0,
+            "high": 20.0,
+            "medium": 10.0,
+            "low": 3.0,
+        }
+    )
     complexity_threshold: int = 10
     complexity_penalty_per_point: float = 3.0
     version: str = "1.0"
@@ -133,7 +142,8 @@ def _correctness(ev: CandidateEvaluation, cfg: ScoringConfig) -> ComponentScore:
         score=None if rate is None else round(100.0 * rate, 2),
         weight=cfg.weights["correctness"],
         evidence={
-            "passed": c.get("passed", 0), "total": c.get("total", 0),
+            "passed": c.get("passed", 0),
+            "total": c.get("total", 0),
             "public": f"{c.get('public_passed', 0)}/{c.get('public_total', 0)}",
             "hidden": f"{c.get('hidden_passed', 0)}/{c.get('hidden_total', 0)}",
             "critical_failed": c.get("critical_failed", 0),
@@ -144,7 +154,10 @@ def _correctness(ev: CandidateEvaluation, cfg: ScoringConfig) -> ComponentScore:
 
 
 def _relative(
-    ev: CandidateEvaluation, ref: CandidateEvaluation | None, cfg: ScoringConfig, kind: str,
+    ev: CandidateEvaluation,
+    ref: CandidateEvaluation | None,
+    cfg: ScoringConfig,
+    kind: str,
 ) -> ComponentScore:
     weight = cfg.weights["performance" if kind == "time" else "memory"]
     if ev.performance is None or not ev.performance.points:
@@ -153,11 +166,12 @@ def _relative(
         return ComponentScore(score=None, weight=weight, note="no reference baseline in this run")
     if any(p.output_verified is False for p in ev.performance.points):
         return ComponentScore(
-            score=None, weight=weight,
+            score=None,
+            weight=weight,
             note="outputs differ from the reference on a workload; timings are not comparable",
         )
     ref_points = {p.size: p for p in ref.performance.points if p.status == "ok"}
-    per_size = []
+    per_size: list[dict[str, Any]] = []
     for idx, point in enumerate(sorted(ev.performance.points, key=lambda p: p.size), start=1):
         ref_point = ref_points.get(point.size)
         if ref_point is None:
@@ -175,22 +189,37 @@ def _relative(
             val = point.peak_memory_bytes if point.status == "ok" else None
             free = cfg.memory_ratio_free
         if val is None:
-            per_size.append({"size": point.size, "ratio": None, "score": 0.0, "weight": idx,
-                             "note": f"candidate {point.status} where the reference completed"})
+            per_size.append(
+                {
+                    "size": point.size,
+                    "ratio": None,
+                    "score": 0.0,
+                    "weight": idx,
+                    "note": f"candidate {point.status} where the reference completed",
+                }
+            )
         else:
             ratio = float(val) / float(ref_val)
-            per_size.append({"size": point.size, "ratio": round(ratio, 3), "score": round(_ratio_score(ratio, free), 2),
-                             "weight": idx})
+            per_size.append(
+                {
+                    "size": point.size,
+                    "ratio": round(ratio, 3),
+                    "score": round(_ratio_score(ratio, free), 2),
+                    "weight": idx,
+                }
+            )
     if not per_size:
         return ComponentScore(score=None, weight=weight, note="no size with a reliable reference measurement")
-    total_w = sum(p["weight"] for p in per_size)
-    score = sum(p["score"] * p["weight"] for p in per_size) / total_w
+    total_w = float(sum(int(p["weight"]) for p in per_size))
+    score = sum(float(p["score"]) * int(p["weight"]) for p in per_size) / total_w
     growth = ev.performance.growth if kind == "time" else ev.performance.memory_growth
     ref_growth = ref.performance.growth if kind == "time" else ref.performance.memory_growth
     return ComponentScore(
-        score=round(score, 2), weight=weight,
+        score=round(score, 2),
+        weight=weight,
         evidence={
-            "per_size": per_size, "free_ratio": free,
+            "per_size": per_size,
+            "free_ratio": free,
             "growth_exponent": growth.get("exponent") if growth else None,
             "reference_growth_exponent": ref_growth.get("exponent") if ref_growth else None,
             "weighting": "larger sizes weigh more (weight = size index)",
@@ -214,9 +243,14 @@ def _static(ev: CandidateEvaluation, cfg: ScoringConfig) -> ComponentScore:
         deductions["radon:complexity"] = cc_pen
     score = max(0.0, 100.0 - sum(deductions.values()))
     return ComponentScore(
-        score=round(score, 2), weight=cfg.weights["static_quality"],
-        evidence={"deductions": deductions, "tools": ran, "max_cyclomatic": max_cc,
-                  "maintainability_index": ev.static.metrics.get("maintainability_index")},
+        score=round(score, 2),
+        weight=cfg.weights["static_quality"],
+        evidence={
+            "deductions": deductions,
+            "tools": ran,
+            "max_cyclomatic": max_cc,
+            "maintainability_index": ev.static.metrics.get("maintainability_index"),
+        },
         note="Style findings lower this component only; they never count as functional failures.",
     )
 
@@ -225,7 +259,8 @@ def _coverage(ev: CandidateEvaluation, cfg: ScoringConfig) -> ComponentScore:
     if not ev.coverage:
         return ComponentScore(score=None, weight=cfg.weights["coverage"], note="no coverage data")
     return ComponentScore(
-        score=round(100.0 * ev.coverage["ratio"], 2), weight=cfg.weights["coverage"],
+        score=round(100.0 * ev.coverage["ratio"], 2),
+        weight=cfg.weights["coverage"],
         evidence={k: ev.coverage[k] for k in ("executed_lines", "executable_lines", "missed_lines")},
         note="Line coverage of the candidate by the test suite; unexecuted lines are untested or dead code.",
     )
@@ -236,9 +271,13 @@ def _human(review_summary: dict[str, Any] | None, cfg: ScoringConfig) -> Compone
         return ComponentScore(score=None, weight=cfg.weights["human_review"], note="no human reviews yet")
     mean = float(review_summary["overall_mean"])
     return ComponentScore(
-        score=round((mean - 1.0) / 4.0 * 100.0, 2), weight=cfg.weights["human_review"],
-        evidence={"n_reviews": review_summary["n_reviews"], "overall_mean_1_to_5": round(mean, 3),
-                  "per_criterion": review_summary.get("per_criterion", {})},
+        score=round((mean - 1.0) / 4.0 * 100.0, 2),
+        weight=cfg.weights["human_review"],
+        evidence={
+            "n_reviews": review_summary["n_reviews"],
+            "overall_mean_1_to_5": round(mean, 3),
+            "per_criterion": review_summary.get("per_criterion", {}),
+        },
     )
 
 
@@ -265,9 +304,10 @@ def score_candidate(
         used: list[str] = []
         composite = None
     else:
-        used = [k for k, c in components.items() if c.score is not None and c.weight > 0]
-        total_w = sum(components[k].weight for k in used)
-        composite = round(sum(components[k].score * components[k].weight for k in used) / total_w, 2) if total_w else None  # type: ignore[operator]
+        scored = {k: (c.score, c.weight) for k, c in components.items() if c.score is not None and c.weight > 0}
+        used = list(scored)
+        total_w = sum(w for _, w in scored.values())
+        composite = round(sum(s * w for s, w in scored.values()) / total_w, 2) if total_w else None
     explanation = [f"Tier {tier}: {reason}."]
     for name, comp in components.items():
         if comp.score is None:
@@ -292,14 +332,24 @@ def score_task(
     rows = []
     for ev in results:
         tier, reason, composite, comps, used, expl = score_candidate(
-            ev, reference, cfg, (review_summaries or {}).get(ev.candidate_key),
+            ev,
+            reference,
+            cfg,
+            (review_summaries or {}).get(ev.candidate_key),
         )
         rows.append((tier, reason, composite, comps, used, expl, ev))
     rows.sort(key=lambda r: (TIER_ORDER[r[0]], -(r[2] if r[2] is not None else -1.0)))
     return [
         ScoredCandidate(
-            rank=i, candidate_key=ev.candidate_key, tier=tier, tier_reason=reason, composite=composite,
-            components=comps, components_used=used, explanation=expl, config_version=cfg.version,
+            rank=i,
+            candidate_key=ev.candidate_key,
+            tier=tier,
+            tier_reason=reason,
+            composite=composite,
+            components=comps,
+            components_used=used,
+            explanation=expl,
+            config_version=cfg.version,
             evaluation=ev,
         )
         for i, (tier, reason, composite, comps, used, expl, ev) in enumerate(rows, start=1)

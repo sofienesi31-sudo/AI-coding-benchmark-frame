@@ -23,22 +23,47 @@ class Category(StrEnum):
 
 SUBCATEGORIES: dict[Category, set[str]] = {
     Category.DATA_STRUCTURES: {
-        "arrays", "strings", "dictionaries", "sets", "stacks", "queues",
-        "linked_lists", "trees", "graphs",
+        "arrays",
+        "strings",
+        "dictionaries",
+        "sets",
+        "stacks",
+        "queues",
+        "linked_lists",
+        "trees",
+        "graphs",
     },
     Category.ALGORITHMS: {
-        "sorting", "searching", "binary_search", "recursion", "dynamic_programming",
-        "greedy", "graph_traversal",
+        "sorting",
+        "searching",
+        "binary_search",
+        "recursion",
+        "dynamic_programming",
+        "greedy",
+        "graph_traversal",
     },
     Category.PYTHON_FUNDAMENTALS: {
-        "functions", "iterators", "generators", "decorators", "exception_handling",
-        "file_processing", "oop",
+        "functions",
+        "iterators",
+        "generators",
+        "decorators",
+        "exception_handling",
+        "file_processing",
+        "oop",
     },
     Category.DATA_PROCESSING: {
-        "csv", "json", "transformation", "nested_data", "unicode",
+        "csv",
+        "json",
+        "transformation",
+        "nested_data",
+        "unicode",
     },
     Category.ADVANCED: {
-        "optimization", "memory_efficiency", "complexity", "concurrency", "numerical",
+        "optimization",
+        "memory_efficiency",
+        "complexity",
+        "concurrency",
+        "numerical",
     },
 }
 
@@ -65,9 +90,26 @@ FLAWED_KINDS = {
 }
 
 TEST_TAGS = {
-    "basic", "boundary", "empty", "duplicates", "negative", "large", "invalid",
-    "unicode", "random", "property", "regression", "single", "ordering", "precision",
-    "stateful", "whitespace", "nested", "overflow", "cycle", "disconnected",
+    "basic",
+    "boundary",
+    "empty",
+    "duplicates",
+    "negative",
+    "large",
+    "invalid",
+    "unicode",
+    "random",
+    "property",
+    "regression",
+    "single",
+    "ordering",
+    "precision",
+    "stateful",
+    "whitespace",
+    "nested",
+    "overflow",
+    "cycle",
+    "disconnected",
 }
 
 ARG_ADAPTERS = {"linked_list", "tree", "iter", "tuple", "set", "text_file", "tuples"}

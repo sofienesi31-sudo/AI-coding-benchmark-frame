@@ -48,7 +48,9 @@ def first_difference(actual: Any, expected: Any, float_cmp: FloatCmp | None = No
             return None
         return f"{where}: got {actual!r} ({type(actual).__name__}), expected {expected!r} ({type(expected).__name__})"
     if _is_number(actual) and _is_number(expected):
-        return None if _numbers_equal(actual, expected, float_cmp) else f"{where}: got {actual!r}, expected {expected!r}"
+        return (
+            None if _numbers_equal(actual, expected, float_cmp) else f"{where}: got {actual!r}, expected {expected!r}"
+        )
     if isinstance(actual, (list, tuple)) and isinstance(expected, (list, tuple)):
         for i, (a, e) in enumerate(zip(actual, expected, strict=False)):
             diff = first_difference(a, e, float_cmp, f"{where}[{i}]")
@@ -72,9 +74,12 @@ def first_difference(actual: Any, expected: Any, float_cmp: FloatCmp | None = No
     if isinstance(actual, (set, frozenset)) and isinstance(expected, (set, frozenset)):
         if actual == expected:
             return None
-        return f"{where}: set differs (missing {sorted(map(repr, expected - actual))[:3]}, extra {sorted(map(repr, actual - expected))[:3]})"
+        missing = sorted(map(repr, expected - actual))[:3]
+        extra = sorted(map(repr, actual - expected))[:3]
+        return f"{where}: set differs (missing {missing}, extra {extra})"
     if type(actual) is not type(expected):
-        return f"{where}: got {type(actual).__name__} {_short(actual)}, expected {type(expected).__name__} {_short(expected)}"
+        got, want = type(actual).__name__, type(expected).__name__
+        return f"{where}: got {got} {_short(actual)}, expected {want} {_short(expected)}"
     return None if actual == expected else f"{where}: got {_short(actual)}, expected {_short(expected)}"
 
 
@@ -100,6 +105,7 @@ def compare(actual: Any, expected: Any, comparison: Comparison) -> CompareOutcom
     mode = comparison.mode
     float_cmp: FloatCmp | None = None
     if mode == "float":
+
         def float_cmp(a: float, b: float) -> bool:
             if math.isinf(a) or math.isinf(b):
                 return a == b

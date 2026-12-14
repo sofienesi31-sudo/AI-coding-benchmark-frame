@@ -66,11 +66,7 @@ class ExecutionJob(BaseModel):
     def time_budget_s(self) -> float:
         # Each test/workload has its own limit inside the harness; the container
         # budget is their sum plus start-up overhead.
-        return (
-            sum(t.timeout_s + 0.25 for t in self.tests)
-            + sum(w.timeout_s + 0.5 for w in self.perf)
-            + 20.0
-        )
+        return sum(t.timeout_s + 0.25 for t in self.tests) + sum(w.timeout_s + 0.5 for w in self.perf) + 20.0
 
 
 class ExecutionResult(BaseModel):
@@ -106,9 +102,24 @@ def _parse_harness_output(stdout: bytes) -> dict[str, Any] | None:
 def _cli_env() -> dict[str, str]:
     """Environment for the docker CLI process itself (never forwarded into containers)."""
     keep = {
-        "PATH", "SYSTEMROOT", "SystemRoot", "WINDIR", "HOME", "USERPROFILE", "APPDATA",
-        "LOCALAPPDATA", "PROGRAMDATA", "ProgramFiles", "TEMP", "TMP", "DOCKER_HOST",
-        "DOCKER_CONTEXT", "DOCKER_CONFIG", "DOCKER_CERT_PATH", "DOCKER_TLS_VERIFY", "XDG_RUNTIME_DIR",
+        "PATH",
+        "SYSTEMROOT",
+        "SystemRoot",
+        "WINDIR",
+        "HOME",
+        "USERPROFILE",
+        "APPDATA",
+        "LOCALAPPDATA",
+        "PROGRAMDATA",
+        "ProgramFiles",
+        "TEMP",
+        "TMP",
+        "DOCKER_HOST",
+        "DOCKER_CONTEXT",
+        "DOCKER_CONFIG",
+        "DOCKER_CERT_PATH",
+        "DOCKER_TLS_VERIFY",
+        "XDG_RUNTIME_DIR",
     }
     return {k: v for k, v in os.environ.items() if k in keep}
 
@@ -140,31 +151,48 @@ class DockerExecutor:
         image = self._docker("image", "inspect", self.settings.sandbox_image, "--format", "{{.Id}}")
         if image.returncode != 0:
             return False, (
-                f"sandbox image {self.settings.sandbox_image!r} not found; build it with "
-                "`aicb sandbox build`"
+                f"sandbox image {self.settings.sandbox_image!r} not found; build it with `aicb sandbox build`"
             )
         return True, f"docker {version.stdout.strip()}, image {image.stdout.strip()[:19]}"
 
     def run_command(self, container_name: str) -> list[str]:
         s = self.settings
         cmd = [
-            s.docker_binary, "run", "--rm", "-i",
-            "--name", container_name,
-            "--label", "aicb.sandbox=1",
-            "--network", "none",
+            s.docker_binary,
+            "run",
+            "--rm",
+            "-i",
+            "--name",
+            container_name,
+            "--label",
+            "aicb.sandbox=1",
+            "--network",
+            "none",
             "--read-only",
-            "--tmpfs", f"/tmp:rw,nosuid,nodev,noexec,size={s.sandbox_tmpfs_mb}m",
-            "--memory", f"{s.sandbox_memory_mb}m",
-            "--memory-swap", f"{s.sandbox_memory_mb}m",
-            "--cpus", str(s.sandbox_cpus),
-            "--pids-limit", str(s.sandbox_pids_limit),
-            "--cap-drop", "ALL",
-            "--security-opt", "no-new-privileges",
-            "--user", SANDBOX_UID,
-            "--ipc", "none",
-            "--hostname", "sandbox",
-            "--ulimit", "nofile=256:256",
-            "--ulimit", "core=0",
+            "--tmpfs",
+            f"/tmp:rw,nosuid,nodev,noexec,size={s.sandbox_tmpfs_mb}m",
+            "--memory",
+            f"{s.sandbox_memory_mb}m",
+            "--memory-swap",
+            f"{s.sandbox_memory_mb}m",
+            "--cpus",
+            str(s.sandbox_cpus),
+            "--pids-limit",
+            str(s.sandbox_pids_limit),
+            "--cap-drop",
+            "ALL",
+            "--security-opt",
+            "no-new-privileges",
+            "--user",
+            SANDBOX_UID,
+            "--ipc",
+            "none",
+            "--hostname",
+            "sandbox",
+            "--ulimit",
+            "nofile=256:256",
+            "--ulimit",
+            "core=0",
         ]
         if s.sandbox_runtime:
             cmd += ["--runtime", s.sandbox_runtime]
@@ -217,7 +245,9 @@ class DockerExecutor:
             )
         except OSError as exc:
             return ExecutionResult(
-                status="sandbox_error", executor=self.name, detail=f"could not start docker: {exc}",
+                status="sandbox_error",
+                executor=self.name,
+                detail=f"could not start docker: {exc}",
                 environment=self.environment(),
             )
         wall_ms = (time.perf_counter() - started) * 1000
@@ -228,12 +258,22 @@ class DockerExecutor:
             if proc.returncode == 137:
                 detail += "; container was killed (SIGKILL), most likely by the memory limit"
             return ExecutionResult(
-                status="sandbox_error", executor=self.name, detail=detail, wall_time_ms=wall_ms,
-                exit_code=proc.returncode, stderr_tail=stderr_tail, environment=self.environment(),
+                status="sandbox_error",
+                executor=self.name,
+                detail=detail,
+                wall_time_ms=wall_ms,
+                exit_code=proc.returncode,
+                stderr_tail=stderr_tail,
+                environment=self.environment(),
             )
         return ExecutionResult(
-            status="completed", executor=self.name, harness=harness, wall_time_ms=wall_ms,
-            exit_code=proc.returncode, stderr_tail=stderr_tail, environment=self.environment(),
+            status="completed",
+            executor=self.name,
+            harness=harness,
+            wall_time_ms=wall_ms,
+            exit_code=proc.returncode,
+            stderr_tail=stderr_tail,
+            environment=self.environment(),
         )
 
 
@@ -283,27 +323,39 @@ class UnsafeLocalExecutor:
             try:
                 proc = subprocess.run(
                     [sys.executable, "-I", "-B", str(HARNESS_DIR / "aicb_harness.py")],
-                    input=payload, capture_output=True, timeout=budget, env=env, cwd=workdir,
+                    input=payload,
+                    capture_output=True,
+                    timeout=budget,
+                    env=env,
+                    cwd=workdir,
                     check=False,
                 )
             except subprocess.TimeoutExpired:
                 return ExecutionResult(
-                    status="timeout", executor=self.name,
-                    detail=f"harness exceeded {budget:.1f}s", environment=self.environment(),
+                    status="timeout",
+                    executor=self.name,
+                    detail=f"harness exceeded {budget:.1f}s",
+                    environment=self.environment(),
                 )
         wall_ms = (time.perf_counter() - started) * 1000
         harness = _parse_harness_output(proc.stdout)
         if harness is None:
             return ExecutionResult(
-                status="sandbox_error", executor=self.name,
+                status="sandbox_error",
+                executor=self.name,
                 detail=f"harness produced no valid result (exit code {proc.returncode})",
-                wall_time_ms=wall_ms, exit_code=proc.returncode,
+                wall_time_ms=wall_ms,
+                exit_code=proc.returncode,
                 stderr_tail=proc.stderr.decode("utf-8", "replace")[-2000:],
                 environment=self.environment(),
             )
         return ExecutionResult(
-            status="completed", executor=self.name, harness=harness, wall_time_ms=wall_ms,
-            exit_code=proc.returncode, environment=self.environment(),
+            status="completed",
+            executor=self.name,
+            harness=harness,
+            wall_time_ms=wall_ms,
+            exit_code=proc.returncode,
+            environment=self.environment(),
         )
 
     def environment(self) -> dict[str, Any]:

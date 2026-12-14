@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AICB run {{ data.run.id[:8] }} report</title>
+<style>
+  :root { --fg:#1f2328; --muted:#59636e; --line:#d1d9e0; --bg:#ffffff; --soft:#f6f8fa;
+          --ok:#1a7f37; --warn:#9a6700; --bad:#cf222e; --na:#59636e; }
+  * { box-sizing: border-box; }
+  body { font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--fg); background: var(--bg);
+         margin: 0 auto; padding: 32px 24px 64px; max-width: 1180px; }
+  h1 { font-size: 24px; margin: 0 0 4px; } h2 { font-size: 18px; margin: 32px 0 8px; }
+  h3 { font-size: 15px; margin: 24px 0 6px; }
+  .muted { color: var(--muted); } code, .mono { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 12.5px; }
+  table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: var(--soft); font-weight: 600; font-size: 12.5px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .tier { display: inline-block; padding: 1px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .tier.all_passed { background: #dafbe1; color: var(--ok); } .tier.partial { background: #fff8c5; color: var(--warn); }
+  .tier.critical_failure { background: #ffebe9; color: var(--bad); } .tier.not_evaluable { background: var(--soft); color: var(--na); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 16px 0; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+  .card .v { font-size: 22px; font-weight: 600; } .card .l { color: var(--muted); font-size: 12.5px; }
+  .note { background: var(--soft); border-left: 3px solid var(--line); padding: 8px 12px; margin: 12px 0; }
+  details { margin: 4px 0; } summary { cursor: pointer; color: var(--muted); }
+  @media print { details { display: block; } }
+</style>
+</head>
+<body>
+<h1>AI Coding Benchmark — run report</h1>
+<div class="muted">
+  Run <span class="mono">{{ data.run.id }}</span>{% if data.run.name %} · {{ data.run.name }}{% endif %} ·
+  status <b>{{ data.run.status }}</b> · executor <b>{{ data.run.executor }}</b> ·
+  dataset {{ data.dataset.version if data.dataset else "—" }}
+  (<span class="mono">{{ data.dataset.content_sha256[:12] if data.dataset else "" }}</span>) ·
+  generated {{ data.generated_at }} by {{ data.generator }}
+</div>
+
+<div class="note">{{ data.methodology.note }} Values below are copied from stored measurements; “—” means no evidence was recorded.</div>
+
+<h2>Summary</h2>
+<div class="cards">
+  <div class="card"><div class="v">{{ data.summary.tasks }}</div><div class="l">tasks evaluated</div></div>
+  <div class="card"><div class="v">{{ data.summary.candidates }}</div><div class="l">candidates scored</div></div>
+  {% for tier in data.methodology.tiers %}
+  <div class="card"><div class="v">{{ data.summary.tiers.get(tier, 0) }}</div><div class="l"><span class="tier {{ tier }}">{{ tier }}</span></div></div>
+  {% endfor %}
+  <div class="card"><div class="v">{% if data.summary.flawed_detection_rate is not none %}{{ "%.1f"|format(100 * data.summary.flawed_detection_rate) }}%{% else %}—{% endif %}</div>
+    <div class="l">flawed candidates detected ({{ data.summary.flawed_detected }}/{{ data.summary.flawed_candidates }})</div></div>
+</div>
+<p class="muted">{{ data.summary.detection_note }}</p>
+
+<h3>Tier by candidate kind</h3>
+<table>
+  <tr><th>Kind</th>{% for tier in data.methodology.tiers %}<th class="num">{{ tier }}</th>{% endfor %}</tr>
+  {% for kind, counts in data.summary.tiers_by_kind.items() %}
+  <tr><td>{{ kind }}</td>{% for tier in data.methodology.tiers %}<td class="num">{{ counts.get(tier, 0) }}</td>{% endfor %}</tr>
+  {% endfor %}
+</table>
+
+<h2>Tasks</h2>
+{% for task in data.tasks %}
+<h3>{{ task.task_key }} · {{ task.title }} <span class="muted">({{ task.category }}/{{ task.subcategory }}, {{ task.difficulty }})</span></h3>
+<table>
+  <tr><th class="num">#</th><th>Candidate</th><th>Kind</th><th>Tier</th><th class="num">Composite</th>
+      <th class="num">Correct.</th><th class="num">Perf.</th><th class="num">Mem.</th><th class="num">Static</th>
+      <th class="num">Cov.</th><th class="num">Human</th><th class="num">Tests</th><th>Growth</th></tr>
+  {% if task.reference %}
+  <tr class="muted"><td class="num">ref</td><td class="mono">reference</td><td>baseline</td><td>—</td><td class="num">—</td>
+      <td class="num" colspan="6">{{ task.reference.counts.passed }}/{{ task.reference.counts.total }} tests passed (baseline, not scored)</td>
+      <td class="num">{{ task.reference.counts.passed }}/{{ task.reference.counts.total }}</td>
+      <td>{% if task.reference.performance.growth %}n^{{ task.reference.performance.growth.exponent }}{% else %}—{% endif %}</td></tr>
+  {% endif %}
+  {% for c in task.candidates %}
+  <tr>
+    <td class="num">{{ c.rank|fmt }}</td>
+    <td class="mono">{{ c.candidate_key }}</td>
+    <td>{{ c.identity.kind if c.identity else "—" }}</td>
+    <td><span class="tier {{ c.tier }}">{{ c.tier }}</span></td>
+    <td class="num">{{ c.composite|fmt }}</td>
+    {% for k in ["correctness", "performance", "memory", "static_quality", "coverage", "human_review"] %}
+    <td class="num">{{ c.components.get(k)|fmt(0) }}</td>
+    {% endfor %}
+    <td class="num">{{ c.counts.passed }}/{{ c.counts.total }}</td>
+    <td>{% if c.performance.growth %}n^{{ c.performance.growth.exponent }} <span class="muted">(R² {{ c.performance.growth.r_squared }})</span>{% else %}—{% endif %}</td>
+  </tr>
+  <tr><td></td><td colspan="12">
+    <span class="muted">{{ c.tier_reason }}</span>
+    {% if c.failed_tests %}
+    <details><summary>{{ c.failed_tests|length }} failing test(s)</summary>
+      <table>
+        <tr><th>Test</th><th>Status</th><th>Visibility</th><th>Critical</th><th>Reason</th></tr>
+        {% for f in c.failed_tests %}
+        <tr><td class="mono">{{ f.case }}</td><td>{{ f.status }}</td><td>{{ f.visibility }}</td><td>{{ "yes" if f.critical else "" }}</td><td>{{ f.reason or "" }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    {% endif %}
+    {% if c.static.findings %}
+    <details><summary>{{ c.static.findings|length }} static finding(s)</summary>
+      <table>
+        <tr><th>Tool</th><th>Rule</th><th>Severity</th><th class="num">Line</th><th>Message</th></tr>
+        {% for f in c.static.findings %}
+        <tr><td>{{ f.tool }}</td><td class="mono">{{ f.rule }}</td><td>{{ f.severity }}</td><td class="num">{{ f.line|fmt }}</td><td>{{ f.message }}</td></tr>
+        {% endfor %}
+      </table>
+    </details>
+    {% endif %}
+    {% if c.performance.points %}
+    <details><summary>performance measurements</summary>
+      <table>
+        <tr><th class="num">n</th><th>Status</th><th class="num">Median ms</th><th class="num">CV</th><th class="num">Peak memory (bytes)</th><th>Output verified</th></tr>
+        {% for p in c.performance.points %}
+        <tr><td class="num">{{ p.size }}</td><td>{{ p.status }}</td><td class="num">{{ p.median_ms|fmt(3) }}</td><td class="num">{{ p.cv|fmt(3) }}</td>
+            <td class="num">{{ p.peak_memory_bytes|fmt }}</td><td>{{ "—" if p.output_verified is none else ("yes" if p.output_verified else "NO") }}</td></tr>
+        {% endfor %}
+      </table>
+      {% if c.performance.growth and c.performance.growth.caveats %}<div class="muted">Caveats: {{ c.performance.growth.caveats|join("; ") }}</div>{% endif %}
+    </details>
+    {% endif %}
+  </td></tr>
+  {% endfor %}
+</table>
+{% endfor %}
+
+<h2>Run environment</h2>
+<table>
+  {% for k, v in data.run.environment.items() %}<tr><th>{{ k }}</th><td class="mono">{{ v }}</td></tr>{% endfor %}
+  <tr><th>configuration</th><td class="mono">{{ data.run.config }}</td></tr>
+</table>
+</body>
+</html>

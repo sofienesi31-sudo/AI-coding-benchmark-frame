@@ -23,7 +23,11 @@ def summarize(timings_ms: list[float]) -> dict[str, Any]:
     median = statistics.median(ordered)
     mean = statistics.fmean(ordered)
     stdev = statistics.stdev(ordered) if len(ordered) > 1 else 0.0
-    q1, q3 = (statistics.quantiles(ordered, n=4)[0], statistics.quantiles(ordered, n=4)[2]) if len(ordered) >= 4 else (ordered[0], ordered[-1])
+    q1, q3 = (
+        (statistics.quantiles(ordered, n=4)[0], statistics.quantiles(ordered, n=4)[2])
+        if len(ordered) >= 4
+        else (ordered[0], ordered[-1])
+    )
     return {
         "repeats": len(ordered),
         "median_ms": median,

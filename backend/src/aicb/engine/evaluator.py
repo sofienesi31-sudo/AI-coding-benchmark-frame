@@ -32,13 +32,22 @@ from aicb.serialization import decode, encode, sha256_of, to_display
 REFERENCE_KEY = "__reference__"
 
 TestStatus = Literal[
-    "passed", "failed", "error", "timeout", "memory_error", "crashed",
-    "wrong_exception", "missing_exception", "skipped",
+    "passed",
+    "failed",
+    "error",
+    "timeout",
+    "memory_error",
+    "crashed",
+    "wrong_exception",
+    "missing_exception",
+    "skipped",
 ]
 
 BASE_LIMITATIONS = [
-    "Passing every test is evidence of correctness on the tested inputs only; it does not prove the solution is correct.",
-    "Expected values of generated tests come from the reference implementation (differential testing); a bug shared with the reference would go undetected.",
+    "Passing every test is evidence of correctness on the tested inputs only; "
+    "it does not prove the solution is correct.",
+    "Expected values of generated tests come from the reference implementation (differential testing); "
+    "a bug shared with the reference would go undetected.",
     "Per-test durations include tracemalloc overhead and are not used for performance scoring.",
 ]
 
@@ -124,33 +133,52 @@ def structure_check(task: CompiledTask, code: str) -> dict[str, Any]:
     try:
         tree = ast.parse(code)
     except SyntaxError as exc:
-        return {"syntax_ok": False, "entry_point_found": False,
-                "syntax_error": {"message": exc.msg, "line": exc.lineno, "column": exc.offset}}
+        return {
+            "syntax_ok": False,
+            "entry_point_found": False,
+            "syntax_error": {"message": exc.msg, "line": exc.lineno, "column": exc.offset},
+        }
     entry = task.invocation.entry_point
     found = task.invocation.kind == "custom" or defines_name(code, entry)
-    imports = sorted({
-        (n.module or "") if isinstance(n, ast.ImportFrom) else a.name
-        for n in ast.walk(tree) if isinstance(n, (ast.Import, ast.ImportFrom))
-        for a in (n.names if isinstance(n, ast.Import) else [n])
-    })
-    return {"syntax_ok": True, "entry_point_found": found, "entry_point": entry, "imports": imports,
-            "lines": len(code.splitlines())}
+    found_imports: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            found_imports.update(alias.name for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            found_imports.add(node.module or "")
+    imports = sorted(found_imports)
+    return {
+        "syntax_ok": True,
+        "entry_point_found": found,
+        "entry_point": entry,
+        "imports": imports,
+        "lines": len(code.splitlines()),
+    }
 
 
 def _judge(case: CompiledTestCase, raw: dict[str, Any], task: CompiledTask) -> TestResult:
     status = raw.get("status")
     error = raw.get("error") or {}
-    base = {
-        "test_id": case.id, "visibility": case.visibility, "tags": case.tags, "critical": case.critical,
-        "expected_source": case.expected_source, "input_display": to_display(case.args, 600),
+    base: dict[str, Any] = {
+        "test_id": case.id,
+        "visibility": case.visibility,
+        "tags": case.tags,
+        "critical": case.critical,
+        "expected_source": case.expected_source,
+        "input_display": to_display(case.args, 600),
         "expected_display": f"raises {case.expect_error}" if case.expect_error else to_display(case.expected, 600),
-        "duration_ms": raw.get("duration_ms"), "peak_memory_bytes": raw.get("peak_memory_bytes"),
+        "duration_ms": raw.get("duration_ms"),
+        "peak_memory_bytes": raw.get("peak_memory_bytes"),
         "stdout": raw.get("stdout") or None,
     }
     if error:
         loc = error.get("location") or {}
-        base.update(error_type=error.get("type"), error_message=(error.get("message") or "")[:500],
-                    error_line=loc.get("line"), traceback=error.get("traceback"))
+        base.update(
+            error_type=error.get("type"),
+            error_message=(error.get("message") or "")[:500],
+            error_line=loc.get("line"),
+            traceback=error.get("traceback"),
+        )
 
     if status in ("timeout", "memory_error", "crashed"):
         reason = {
@@ -164,18 +192,26 @@ def _judge(case: CompiledTestCase, raw: dict[str, Any], task: CompiledTask) -> T
 
     if case.expect_error:
         if status == "ok":
-            return TestResult(status="missing_exception", actual_display=to_display(raw.get("value"), 600),
-                              reason=f"expected {case.expect_error} to be raised, but a value was returned", **base)
+            return TestResult(
+                status="missing_exception",
+                actual_display=to_display(raw.get("value"), 600),
+                reason=f"expected {case.expect_error} to be raised, but a value was returned",
+                **base,
+            )
         check = check_expected_error(error, case.expect_error)
         return TestResult(status="passed" if check.equal else "wrong_exception", reason=check.reason, **base)
 
     if status == "error":
-        return TestResult(status="error", reason=f"raised {error.get('type')}: {error.get('message', '')[:200]}", **base)
+        return TestResult(
+            status="error", reason=f"raised {error.get('type')}: {error.get('message', '')[:200]}", **base
+        )
     actual = decode(raw.get("value"))
     check = compare(actual, decode(case.expected), task.comparison)
     return TestResult(
-        status="passed" if check.equal else "failed", reason=check.reason,
-        actual_display=to_display(raw.get("value"), 600), **base,
+        status="passed" if check.equal else "failed",
+        reason=check.reason,
+        actual_display=to_display(raw.get("value"), 600),
+        **base,
     )
 
 
@@ -200,8 +236,12 @@ def _perf_points(task: CompiledTask, raw_perf: list[dict[str, Any]], sizes: dict
     mem = [(p.size, float(p.peak_memory_bytes or 0) / 1000.0) for p in points if p.status == "ok"]
     growth = growth_estimate(ok)
     memory_growth = growth_estimate([(n, m) for n, m in mem if m > 0])
-    return PerformanceReport(points=points, growth=growth, memory_growth=memory_growth,
-                             note=task.performance.note if task.performance else None)
+    return PerformanceReport(
+        points=points,
+        growth=growth,
+        memory_growth=memory_growth,
+        note=task.performance.note if task.performance else None,
+    )
 
 
 def evaluate_candidate(
@@ -221,8 +261,13 @@ def evaluate_candidate(
     static = analyze_source(code, static_tools) if run_static else StaticReport()
     limitations = list(BASE_LIMITATIONS)
     evaluation = CandidateEvaluation(
-        task_id=task.id, candidate_key=candidate_key, code_sha256=code_sha, status="completed",
-        structure=structure, static=static, limitations=limitations,
+        task_id=task.id,
+        candidate_key=candidate_key,
+        code_sha256=code_sha,
+        status="completed",
+        structure=structure,
+        static=static,
+        limitations=limitations,
     )
     if not structure["syntax_ok"] or not structure["entry_point_found"]:
         evaluation.status = "structure_error"
@@ -233,10 +278,16 @@ def evaluate_candidate(
         )
         evaluation.tests = [
             TestResult(
-                test_id=c.id, visibility=c.visibility, tags=c.tags, critical=c.critical, status="error",
-                expected_source=c.expected_source, input_display=to_display(c.args, 600),
+                test_id=c.id,
+                visibility=c.visibility,
+                tags=c.tags,
+                critical=c.critical,
+                status="error",
+                expected_source=c.expected_source,
+                input_display=to_display(c.args, 600),
                 reason=evaluation.detail,
-            ) for c in task.test_cases
+            )
+            for c in task.test_cases
         ]
         evaluation.counts = _counts(evaluation.tests)
         return evaluation
@@ -249,19 +300,31 @@ def evaluate_candidate(
         for w in task.performance.workloads:
             if perf_sizes and w.size not in perf_sizes:
                 continue
-            workloads.append(HarnessWorkload(
-                id=w.id, args=encode(cache.get(task, w.size)), repeats=task.performance.repeats,
-                timeout_s=task.performance.timeout_s,
-            ))
+            workloads.append(
+                HarnessWorkload(
+                    id=w.id,
+                    args=encode(cache.get(task, w.size)),
+                    repeats=task.performance.repeats,
+                    timeout_s=task.performance.timeout_s,
+                )
+            )
             sizes[w.id] = w.size
 
-    result = executor.execute(ExecutionJob(
-        candidate_code=code, invocation=task.invocation.model_dump(), tests=tests, perf=workloads,
-        memory_mb=task.limits.memory_mb or 256,
-    ))
+    result = executor.execute(
+        ExecutionJob(
+            candidate_code=code,
+            invocation=task.invocation.model_dump(),
+            tests=tests,
+            perf=workloads,
+            memory_mb=task.limits.memory_mb or 256,
+        )
+    )
     evaluation.execution = {
-        "executor": result.executor, "status": result.status, "detail": result.detail,
-        "wall_time_ms": round(result.wall_time_ms, 1), "environment": result.environment,
+        "executor": result.executor,
+        "status": result.status,
+        "detail": result.detail,
+        "wall_time_ms": round(result.wall_time_ms, 1),
+        "environment": result.environment,
         "exit_code": result.exit_code,
     }
     if result.status != "completed" or result.harness is None:
@@ -270,13 +333,22 @@ def evaluate_candidate(
         status: TestStatus = "skipped" if result.status == "skipped" else "error"
         evaluation.tests = [
             TestResult(
-                test_id=c.id, visibility=c.visibility, tags=c.tags, critical=c.critical, status=status,
-                expected_source=c.expected_source, input_display=to_display(c.args, 600), reason=result.detail,
-            ) for c in task.test_cases
+                test_id=c.id,
+                visibility=c.visibility,
+                tags=c.tags,
+                critical=c.critical,
+                status=status,
+                expected_source=c.expected_source,
+                input_display=to_display(c.args, 600),
+                reason=result.detail,
+            )
+            for c in task.test_cases
         ]
         evaluation.counts = _counts(evaluation.tests)
         if result.status == "skipped":
-            limitations.append("Execution was skipped (safe mode): no functional or performance evidence exists for this candidate.")
+            limitations.append(
+                "Execution was skipped (safe mode): no functional or performance evidence exists for this candidate."
+            )
         return evaluation
 
     harness = result.harness
@@ -288,10 +360,18 @@ def evaluate_candidate(
         evaluation.detail = detail
         evaluation.tests = [
             TestResult(
-                test_id=c.id, visibility=c.visibility, tags=c.tags, critical=c.critical, status="error",
-                expected_source=c.expected_source, input_display=to_display(c.args, 600), reason=detail,
-                error_type=err.get("type"), error_message=err.get("message"),
-            ) for c in task.test_cases
+                test_id=c.id,
+                visibility=c.visibility,
+                tags=c.tags,
+                critical=c.critical,
+                status="error",
+                expected_source=c.expected_source,
+                input_display=to_display(c.args, 600),
+                reason=detail,
+                error_type=err.get("type"),
+                error_message=err.get("message"),
+            )
+            for c in task.test_cases
         ]
         evaluation.counts = _counts(evaluation.tests)
         return evaluation
@@ -307,7 +387,8 @@ def evaluate_candidate(
     if cov and cov.get("executable_lines"):
         executable, executed = set(cov["executable_lines"]), set(cov["executed_lines"])
         evaluation.coverage = {
-            "executable_lines": len(executable), "executed_lines": len(executed),
+            "executable_lines": len(executable),
+            "executed_lines": len(executed),
             "ratio": round(len(executed) / len(executable), 4),
             "missed_lines": sorted(executable - executed),
             "method": "sys.monitoring LINE events over the whole test suite",
@@ -323,9 +404,20 @@ def evaluate_candidate(
 
 def _counts(tests: list[TestResult]) -> dict[str, int]:
     counter = Counter(t.status for t in tests)
-    counts = {status: counter.get(status, 0) for status in (
-        "passed", "failed", "error", "timeout", "memory_error", "crashed",
-        "wrong_exception", "missing_exception", "skipped")}
+    counts = {
+        status: counter.get(status, 0)
+        for status in (
+            "passed",
+            "failed",
+            "error",
+            "timeout",
+            "memory_error",
+            "crashed",
+            "wrong_exception",
+            "missing_exception",
+            "skipped",
+        )
+    }
     counts["total"] = len(tests)
     counts["critical_failed"] = sum(1 for t in tests if t.critical and t.status != "passed")
     counts["public_passed"] = sum(1 for t in tests if t.visibility == "public" and t.status == "passed")
@@ -369,15 +461,30 @@ def evaluate_task(
     cache = WorkloadCache()
     reference = None
     if run_perf and task.performance is not None and executor.executes_code:
-        reference = evaluate_candidate(task, task.reference, REFERENCE_KEY, executor, run_static=False,
-                                       run_perf=True, workload_cache=cache, perf_sizes=perf_sizes)
+        reference = evaluate_candidate(
+            task,
+            task.reference,
+            REFERENCE_KEY,
+            executor,
+            run_static=False,
+            run_perf=True,
+            workload_cache=cache,
+            perf_sizes=perf_sizes,
+        )
     results = []
     for key, code in candidates:
         if progress:
             progress(f"{task.id}/{key}")
         evaluation = evaluate_candidate(
-            task, code, key, executor, run_static=run_static, run_perf=run_perf,
-            static_tools=static_tools, workload_cache=cache, perf_sizes=perf_sizes,
+            task,
+            code,
+            key,
+            executor,
+            run_static=run_static,
+            run_perf=run_perf,
+            static_tools=static_tools,
+            workload_cache=cache,
+            perf_sizes=perf_sizes,
         )
         if reference is not None:
             verify_against_reference(reference, evaluation)
